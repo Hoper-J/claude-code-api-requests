@@ -1,0 +1,1391 @@
+{
+ "schema_version": 1,
+ "annotations": [
+  {
+   "id": "baseline-capture-toggles",
+   "verdict": "unstable",
+   "title": {
+    "en": "Per-capture toggles inside the one-day baseline: the dynamic-boundary marker, the Output efficiency section, the context-management beta and field, two built-in skill entries and a tool's cache marker switch on and off from one sample to the next",
+    "zh": "单日基线内逐次采集的开关：动态边界标记、Output efficiency 小节、context-management beta 与字段、两个内置 skill 条目以及某个工具上的缓存标记，在相邻样本之间时有时无"
+   },
+   "scope": [
+    {
+     "axes": [
+      "sonnet"
+     ],
+     "from": "2.1.21",
+     "to": "2.1.78"
+    },
+    {
+     "axes": [
+      "haiku"
+     ],
+     "versions": [
+      "2.1.21",
+      "2.1.28",
+      "2.1.29",
+      "2.1.55",
+      "2.1.56"
+     ]
+    },
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.21",
+      "2.1.22",
+      "2.1.23",
+      "2.1.25"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "sys": "__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__"
+    },
+    {
+     "sys": "# Output efficiency"
+    },
+    {
+     "sys": "IMPORTANT: Go straight to the point"
+    },
+    {
+     "sys": "Keep your text output brief and direct"
+    },
+    {
+     "sys": "Focus text output on:"
+    },
+    {
+     "sys": "- Decisions that need the user's input"
+    },
+    {
+     "sys": "- High-level status updates at natural milestones"
+    },
+    {
+     "sys": "- Errors or blockers that change the plan"
+    },
+    {
+     "sys": "If you can say it in one sentence"
+    },
+    {
+     "beta": "context-management-2025-06-27"
+    },
+    {
+     "param": "context_management"
+    },
+    {
+     "ctx": "- keybindings-help:"
+    },
+    {
+     "tool": "Skill",
+     "text": "- keybindings-help:"
+    },
+    {
+     "ctx": "claude-developer-platform"
+    },
+    {
+     "ctx": "TRIGGER when"
+    },
+    {
+     "ctx": "Code imports"
+    },
+    {
+     "ctx": "User explicitly asks to use Claude"
+    },
+    {
+     "ctx": "User needs an AI/LLM"
+    },
+    {
+     "ctx": "Filenames contain"
+    },
+    {
+     "ctx": "The task is general programming"
+    },
+    {
+     "ctx": "The task is ML/data science"
+    },
+    {
+     "ctx": "Feature names like"
+    },
+    {
+     "ctx": "CRITICAL: Check the existing code's imports FIRST"
+    },
+    {
+     "tool": "EnterPlanMode",
+     "structure": true,
+     "change": "changed"
+    }
+   ]
+  },
+  {
+   "id": "context-management-beta",
+   "verdict": "version",
+   "title": {
+    "en": "2.1.21 adds the context-management beta",
+    "zh": "2.1.21 加入 context-management beta"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "haiku"
+     ],
+     "versions": [
+      "2.1.21"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "beta": "context-management-2025-06-27"
+    }
+   ]
+  },
+  {
+   "id": "skill-list-in-context",
+   "verdict": "version",
+   "title": {
+    "en": "2.1.23 moves the skill list from the Skill tool's description into the injected context",
+    "zh": "2.1.23 把 skill 列表从 Skill 工具描述移到注入的上下文里"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku"
+     ],
+     "versions": [
+      "2.1.23"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "- keybindings-help:"
+    },
+    {
+     "tool": "Skill",
+     "text": "- keybindings-help:"
+    }
+   ]
+  },
+  {
+   "id": "last-tool-cache-marker",
+   "verdict": "version",
+   "title": {
+    "en": "2.1.25 puts a cache marker on the last tool and 2.1.40 takes it off again",
+    "zh": "2.1.25 在最后一个工具上加缓存标记，2.1.40 又去掉"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "haiku"
+     ],
+     "versions": [
+      "2.1.25",
+      "2.1.40"
+     ]
+    },
+    {
+     "axes": [
+      "sonnet"
+     ],
+     "versions": [
+      "2.1.40"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "tool": "EnterPlanMode",
+     "structure": true
+    }
+   ]
+  },
+  {
+   "id": "developer-platform-skill",
+   "verdict": "version",
+   "title": {
+    "en": "2.1.47 adds the claude-developer-platform skill entry and 2.1.51 rewrites it",
+    "zh": "2.1.47 加入 claude-developer-platform skill 条目，2.1.51 改写它"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku"
+     ],
+     "versions": [
+      "2.1.47",
+      "2.1.51"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "claude-developer-platform"
+    },
+    {
+     "ctx": "TRIGGER when"
+    },
+    {
+     "ctx": "Code imports"
+    },
+    {
+     "ctx": "User explicitly asks to use Claude"
+    },
+    {
+     "ctx": "User needs an AI/LLM"
+    },
+    {
+     "ctx": "Filenames contain"
+    },
+    {
+     "ctx": "The task is general programming"
+    },
+    {
+     "ctx": "The task is ML/data science"
+    },
+    {
+     "ctx": "Feature names like"
+    },
+    {
+     "ctx": "CRITICAL: Check the existing code's imports FIRST"
+    }
+   ]
+  },
+  {
+   "id": "output-efficiency-section",
+   "verdict": "version",
+   "title": {
+    "en": "2.1.53 adds the `# Output efficiency` section",
+    "zh": "2.1.53 加入 `# Output efficiency` 小节"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku"
+     ],
+     "versions": [
+      "2.1.53"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "sys": "# Output efficiency"
+    },
+    {
+     "sys": "IMPORTANT: Go straight to the point"
+    },
+    {
+     "sys": "Keep your text output brief and direct"
+    },
+    {
+     "sys": "Focus text output on:"
+    },
+    {
+     "sys": "- Decisions that need the user's input"
+    },
+    {
+     "sys": "- High-level status updates at natural milestones"
+    },
+    {
+     "sys": "- Errors or blockers that change the plan"
+    },
+    {
+     "sys": "If you can say it in one sentence"
+    }
+   ]
+  },
+  {
+   "id": "haiku-2.1.15-non-streaming",
+   "verdict": "capture",
+   "title": {
+    "en": "The 2.1.15 haiku-4-5 sample is a non-streaming request (no `stream`, `temperature` 1, `max_tokens` 21,333), unlike its neighbours",
+    "zh": "2.1.15 的 haiku-4-5 样本是一次非流式请求（没有 `stream`、`temperature` 为 1、`max_tokens` 21,333），与前后版本不同"
+   },
+   "scope": [
+    {
+     "axes": [
+      "haiku"
+     ],
+     "versions": [
+      "2.1.15",
+      "2.1.16"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "param": "max_tokens"
+    },
+    {
+     "param": "stream"
+    },
+    {
+     "param": "temperature"
+    }
+   ]
+  },
+  {
+   "id": "haiku-2.1.105-recapture",
+   "verdict": "capture",
+   "title": {
+    "en": "The 2.1.105 haiku-4-5 sample was re-captured on 2026-09-25 and carries the later server state",
+    "zh": "2.1.105 的 haiku-4-5 样本于 2026-09-25 重采，反映的是后来的服务端状态"
+   },
+   "scope": [
+    {
+     "axes": [
+      "haiku"
+     ],
+     "versions": [
+      "2.1.105",
+      "2.1.107"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "tool": "Bash"
+    }
+   ],
+   "claims": [
+    "tool"
+   ]
+  },
+  {
+   "id": "cold-start-deferred-tools",
+   "verdict": "caveat",
+   "title": {
+    "en": "2.1.69–2.1.83 defer every built-in tool (`tools[]` holds only ToolSearch): a cold-start race in those builds, fixed in 2.1.84 — a session that had warmed up may have sent them inline",
+    "zh": "2.1.69–2.1.83 把所有内置工具都延迟加载（`tools[]` 里只有 ToolSearch）：这些构建的冷启动竞速，2.1.84 修复——已热身的会话可能仍内联发送它们"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku"
+     ],
+     "versions": [
+      "2.1.69",
+      "2.1.84"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "tool": "Bash"
+    },
+    {
+     "tool": "Read"
+    },
+    {
+     "tool": "Edit"
+    },
+    {
+     "tool": "Write"
+    },
+    {
+     "tool": "Glob"
+    },
+    {
+     "tool": "Grep"
+    },
+    {
+     "tool": "Agent"
+    },
+    {
+     "tool": "Skill"
+    }
+   ]
+  },
+  {
+   "id": "agent-types-block",
+   "verdict": "caveat",
+   "title": {
+    "en": "The agent-types block needs a server flag as well as client 2.1.84; the corpus was captured with the flag on",
+    "zh": "agent-types 块既要服务端开关也要客户端 2.1.84；语料是在开关打开时采集的"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku"
+     ],
+     "versions": [
+      "2.1.84"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "Available agent types for the Agent tool"
+    }
+   ]
+  },
+  {
+   "id": "mcpsearch-2.0.73",
+   "verdict": "unverified",
+   "title": {
+    "en": "An `MCPSearch` tool with the advanced-tool-use beta is on the default request for 2.0.73 only; the beta returns for good with ToolSearch at 2.1.69",
+    "zh": "`MCPSearch` 工具与 advanced-tool-use beta 只在 2.0.73 的默认请求上出现；该 beta 在 2.1.69 随 ToolSearch 回来后一直保留"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.0.73",
+      "2.0.74"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "tool": "MCPSearch"
+    },
+    {
+     "beta": "advanced-tool-use-2025-11-20"
+    }
+   ]
+  },
+  {
+   "id": "interleaved-thinking-gap",
+   "verdict": "unverified",
+   "title": {
+    "en": "The interleaved-thinking beta is absent from the default request for 2.1.41–2.1.47 and again for 2.1.69–2.1.71; the pinned models never lose it",
+    "zh": "默认请求在 2.1.41–2.1.47 以及 2.1.69–2.1.71 两段没有 interleaved-thinking beta；钉定模型的样本从未缺少它"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.41",
+      "2.1.48",
+      "2.1.69",
+      "2.1.72"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "beta": "interleaved-thinking-2025-05-14"
+    }
+   ]
+  },
+  {
+   "id": "haiku-pushnotification-2.1.110",
+   "verdict": "version",
+   "title": {
+    "en": "2.1.110 adds the PushNotification tool; haiku-4-5 has it inline for that release and defers it, like its other non-core tools, from 2.1.111",
+    "zh": "2.1.110 加入 PushNotification 工具；haiku-4-5 在该版本内联发送它，从 2.1.111 起与其他非核心工具一样延迟加载"
+   },
+   "scope": [
+    {
+     "axes": [
+      "haiku"
+     ],
+     "versions": [
+      "2.1.110",
+      "2.1.111"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "tool": "PushNotification"
+    }
+   ]
+  },
+  {
+   "id": "sonnet5-single-message",
+   "verdict": "unverified",
+   "title": {
+    "en": "The sonnet-5 variant drops the mid-turn system message (and its beta) for 2.1.201–2.1.202 only",
+    "zh": "sonnet-5 变体只在 2.1.201–2.1.202 去掉了对话中途的 system 消息及其 beta"
+   },
+   "scope": [
+    {
+     "axes": [
+      "sonnet"
+     ],
+     "versions": [
+      "2.1.201",
+      "2.1.203"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "param": "~shape"
+    },
+    {
+     "beta": "mid-conversation-system-2026-04-07"
+    }
+   ],
+   "claims": [
+    "ctx"
+   ]
+  },
+  {
+   "id": "list-agents-rollout",
+   "verdict": "server",
+   "title": {
+    "en": "The `ListAgents` tool comes and goes between samples from 2.1.225 to 2.1.235 before it stays",
+    "zh": "`ListAgents` 工具在 2.1.225–2.1.235 的各样本之间时有时无，之后才稳定存在"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "from": "2.1.225",
+     "to": "2.1.235"
+    }
+   ],
+   "match": [
+    {
+     "tool": "ListAgents"
+    }
+   ]
+  },
+  {
+   "id": "list-agents-rewording",
+   "verdict": "version",
+   "title": {
+    "en": "2.1.228 rewords the ListAgents description on every axis that sends the tool",
+    "zh": "2.1.228 改写 ListAgents 的描述，发送该工具的各轴一致"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.228"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "tool": "ListAgents",
+     "text": "Lists agents you can SendMessage to"
+    }
+   ]
+  },
+  {
+   "id": "code-review-skill-entry",
+   "verdict": "unverified",
+   "title": {
+    "en": "The code-review skill entry, gone since 2.1.215, is back on the pinned-model samples at 2.1.223 and on the default request at 2.1.225",
+    "zh": "自 2.1.215 起消失的 code-review skill 条目，在钉定模型的样本上于 2.1.223 回来，在默认请求上于 2.1.225 回来"
+   },
+   "scope": [
+    {
+     "axes": [
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "versions": [
+      "2.1.223"
+     ]
+    },
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.225"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "- code-review:"
+    }
+   ]
+  },
+  {
+   "id": "code-review-rewording",
+   "verdict": "version",
+   "title": {
+    "en": "2.1.227 rewords the code-review skill entry on every axis",
+    "zh": "2.1.227 在各轴上改写 code-review skill 条目"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "versions": [
+      "2.1.227"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "- code-review:"
+    }
+   ]
+  },
+  {
+   "id": "schedulewakeup-noop",
+   "verdict": "unverified",
+   "title": {
+    "en": "ScheduleWakeup's `noop` text reaches the pinned-model samples one version before the default request",
+    "zh": "ScheduleWakeup 的 `noop` 说明在钉定模型的样本上比默认请求早一个版本出现"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.228"
+     ]
+    },
+    {
+     "axes": [
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "versions": [
+      "2.1.227"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "tool": "ScheduleWakeup",
+     "text": "noop"
+    }
+   ]
+  },
+  {
+   "id": "reporting-outcomes-arrival",
+   "verdict": "unverified",
+   "title": {
+    "en": "The `# Reporting outcomes` section reaches the pinned-model samples at 2.1.251 and the default request at 2.1.252, which loses it again at 2.1.257",
+    "zh": "`# Reporting outcomes` 小节在 2.1.251 先出现在钉定模型的样本上，2.1.252 才到默认请求，默认请求又在 2.1.257 失去它"
+   },
+   "scope": [
+    {
+     "axes": [
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "versions": [
+      "2.1.251"
+     ]
+    },
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.252",
+      "2.1.257"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "sys": "# Reporting outcomes"
+    },
+    {
+     "sys": "Report what actually happened, not what you intended"
+    }
+   ]
+  },
+  {
+   "id": "reminder-layout",
+   "verdict": "server",
+   "title": {
+    "en": "The split first turn, the Environment block in the mid-turn system message and the git-attribution reminder: a server flag over client floors 2.1.251 and 2.1.265",
+    "zh": "首轮拆分、Environment 块移入对话中途 system 消息、git 署名提醒：服务端开关叠加客户端下限 2.1.251 与 2.1.265"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.266"
+     ]
+    },
+    {
+     "axes": [
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "versions": [
+      "2.1.265"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "param": "~shape"
+    },
+    {
+     "ctx": "You have been invoked in the following environment:"
+    },
+    {
+     "beta": "mid-conversation-tool-changes-2026-07-01"
+    }
+   ],
+   "claims": [
+    "ctx",
+    "sys",
+    "param",
+    "tool"
+   ]
+  },
+  {
+   "id": "attribution-reminder-floor",
+   "verdict": "caveat",
+   "title": {
+    "en": "The git-attribution reminder needs client 2.1.265 as well as the server flag: a 2.1.263 build with the flag on does not send it",
+    "zh": "git 署名提醒除服务端开关外还需要 2.1.265 客户端：开关开启时，2.1.263 构建也不发送它"
+   },
+   "scope": [
+    {
+     "axes": [
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "versions": [
+      "2.1.265"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "Attribution for git commits and pull requests"
+    },
+    {
+     "ctx": "- End git commit messages with:"
+    },
+    {
+     "ctx": "- End pull request descriptions with:"
+    },
+    {
+     "tool": "Bash",
+     "text": "attribution lines given in the conversation"
+    }
+   ]
+  },
+  {
+   "id": "attribution-rewording",
+   "verdict": "version",
+   "title": {
+    "en": "2.1.269 rewords the git-attribution reminder",
+    "zh": "2.1.269 改写了 git 署名提醒的措辞"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.269"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "Attribution for git commits and pull requests"
+    }
+   ]
+  },
+  {
+   "id": "clear-at-beta",
+   "verdict": "server",
+   "title": {
+    "en": "The mid-conversation-system-clear-at beta: a rollout seen on 2026-09-17",
+    "zh": "mid-conversation-system-clear-at beta：2026-09-17 观察到的灰度"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.275"
+     ]
+    },
+    {
+     "axes": [
+      "sonnet",
+      "fable"
+     ],
+     "versions": [
+      "2.1.274"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "beta": "mid-conversation-system-clear-at-2026-08-21"
+    }
+   ]
+  },
+  {
+   "id": "synced-skills",
+   "verdict": "account",
+   "title": {
+    "en": "The `anthropic-skills:*` entries are the capture account's claude.ai skills, fetched at capture time",
+    "zh": "`anthropic-skills:*` 条目是采集账号在 claude.ai 上的 skill，采集时拉取"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "from": "2.1.274"
+    }
+   ],
+   "match": [
+    {
+     "ctx": "- anthropic-skills:"
+    }
+   ]
+  },
+  {
+   "id": "opus5-limit-and-pasted-content",
+   "verdict": "server",
+   "title": {
+    "en": "opus-5 `max_tokens` 128,000 and the `<pasted_content>` paragraph: a rollout between two captures six minutes apart",
+    "zh": "opus-5 的 `max_tokens` 128,000 与 `<pasted_content>` 段落：相隔六分钟的两次采集之间的灰度"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.278"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "param": "max_tokens"
+    },
+    {
+     "sys": "<pasted_content>"
+    }
+   ]
+  },
+  {
+   "id": "pasted-content-spread",
+   "verdict": "unverified",
+   "title": {
+    "en": "The `<pasted_content>` paragraph reaches every axis across 2.1.280–2.1.281",
+    "zh": "`<pasted_content>` 段落在 2.1.280–2.1.281 之间出现在所有轴上"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.280",
+      "2.1.281"
+     ]
+    },
+    {
+     "axes": [
+      "sonnet",
+      "haiku"
+     ],
+     "versions": [
+      "2.1.280"
+     ]
+    },
+    {
+     "axes": [
+      "fable"
+     ],
+     "versions": [
+      "2.1.281"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "sys": "<pasted_content>"
+    }
+   ]
+  },
+  {
+   "id": "fallbacks",
+   "verdict": "server",
+   "title": {
+    "en": "The `fallbacks` body key and its two betas stop being sent on every axis at once",
+    "zh": "`fallbacks` 请求字段及其两个 beta 在所有轴上同时不再发送"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.280",
+      "2.1.281"
+     ]
+    },
+    {
+     "axes": [
+      "fable"
+     ],
+     "versions": [
+      "2.1.281"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "param": "fallbacks"
+    },
+    {
+     "beta": "server-side-fallback-2026-07-01"
+    },
+    {
+     "beta": "fallback-credit-2026-06-01"
+    }
+   ]
+  },
+  {
+   "id": "opus55-1m-suffix",
+   "verdict": "version",
+   "title": {
+    "en": "2.1.282 drops the `[1m]` suffix from the opus-5-5 model lines",
+    "zh": "2.1.282 去掉了 opus-5-5 模型说明行里的 `[1m]` 后缀"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.282"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "(1M context)"
+    }
+   ]
+  },
+  {
+   "id": "fable-max-tokens-flicker",
+   "verdict": "unstable",
+   "title": {
+    "en": "fable-5-1 `max_tokens` 128,000 on one sample only",
+    "zh": "fable-5-1 的 `max_tokens` 128,000 只出现在一份样本上"
+   },
+   "scope": [
+    {
+     "axes": [
+      "fable"
+     ],
+     "versions": [
+      "2.1.283",
+      "2.1.284"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "param": "max_tokens"
+    }
+   ]
+  },
+  {
+   "id": "fable-reporting-outcomes",
+   "verdict": "server",
+   "title": {
+    "en": "The fable-5-1 prompt loses `# Reporting outcomes`: a rollout between 2026-09-18 and 09-19",
+    "zh": "fable-5-1 提示词失去 `# Reporting outcomes`：2026-09-18 至 09-19 之间的灰度"
+   },
+   "scope": [
+    {
+     "axes": [
+      "fable"
+     ],
+     "versions": [
+      "2.1.276"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "sys": "# Reporting outcomes"
+    }
+   ],
+   "claims": [
+    "sys"
+   ]
+  },
+  {
+   "id": "thread-rollout",
+   "verdict": "server",
+   "title": {
+    "en": "The `thread` body key with the message-threads and inline-tools betas rolls out axis by axis",
+    "zh": "`thread` 请求字段与 message-threads、inline-tools 两个 beta 逐轴灰度"
+   },
+   "scope": [
+    {
+     "axes": [
+      "sonnet",
+      "haiku"
+     ],
+     "versions": [
+      "2.1.280"
+     ]
+    },
+    {
+     "axes": [
+      "fable",
+      "sonnet"
+     ],
+     "versions": [
+      "2.1.290"
+     ]
+    },
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.291"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "param": "thread"
+    },
+    {
+     "beta": "message-threads-2026-08-12"
+    },
+    {
+     "beta": "inline-tools-2026-09-15"
+    }
+   ]
+  },
+  {
+   "id": "sonnet5-prompt-flag",
+   "verdict": "unstable",
+   "title": {
+    "en": "The sonnet-5 variant gets the opus-class prompt (and 128,000) on one sample, then the classic prompt again",
+    "zh": "sonnet-5 变体在一份样本上拿到 opus 系提示词与 128,000，随后又回到经典提示词"
+   },
+   "scope": [
+    {
+     "axes": [
+      "sonnet"
+     ],
+     "versions": [
+      "2.1.281",
+      "2.1.282"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "sys": "# Harness"
+    },
+    {
+     "param": "max_tokens"
+    }
+   ],
+   "claims": [
+    "sys",
+    "tool",
+    "param",
+    "ctx"
+   ]
+  },
+  {
+   "id": "agent-description-rewrite",
+   "verdict": "server",
+   "title": {
+    "en": "The longer Agent tool description: a rollout that first alternates per session, then follows the model",
+    "zh": "更长的 Agent 工具描述：先按会话交替、后按模型区分的灰度"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.287",
+      "2.1.290"
+     ]
+    },
+    {
+     "axes": [
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "versions": [
+      "2.1.299"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "tool": "Agent"
+    }
+   ]
+  },
+  {
+   "id": "plugin-authoring-entry",
+   "verdict": "server",
+   "title": {
+    "en": "The built-in plugin-authoring skill entry is gated server-side and comes and goes until 2.1.299",
+    "zh": "内置 plugin-authoring skill 条目由服务端门控，到 2.1.299 之前时有时无"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "from": "2.1.286",
+     "to": "2.1.299"
+    }
+   ],
+   "match": [
+    {
+     "ctx": "- plugin-authoring:"
+    }
+   ]
+  },
+  {
+   "id": "plugin-authoring-rewording",
+   "verdict": "version",
+   "title": {
+    "en": "2.1.295 rewords the plugin-authoring skill entry",
+    "zh": "2.1.295 改写 plugin-authoring skill 条目"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.295"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "- plugin-authoring:"
+    }
+   ]
+  },
+  {
+   "id": "websearch-mode-and-identity",
+   "verdict": "server",
+   "title": {
+    "en": "The WebSearch `mode` paragraph and the \"You are an agent working with the user\" identity sentence: prompt rollouts",
+    "zh": "WebSearch `mode` 段落与 \"You are an agent working with the user\" 身份句：提示词灰度"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.292",
+      "2.1.295"
+     ]
+    },
+    {
+     "axes": [
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "versions": [
+      "2.1.290"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "sys": "WebSearch takes a `mode`"
+    },
+    {
+     "sys": "You are an agent working with the user toward their goals"
+    }
+   ]
+  },
+  {
+   "id": "bash-background-limit",
+   "verdict": "unstable",
+   "title": {
+    "en": "The background time limit in Bash's `run_in_background` parameter text reads 30 minutes on some samples and 10 on others; upstream fixed it as a `-p` bug in 2.1.321",
+    "zh": "Bash 的 `run_in_background` 参数说明里的后台时限在部分样本上写 30 分钟、在另一些上写 10 分钟；上游在 2.1.321 把它作为 `-p` 的 bug 修复"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "from": "2.1.305",
+     "to": "2.1.319"
+    }
+   ],
+   "match": [
+    {
+     "tool": "Bash",
+     "text": "ms, max 7200000 ms"
+    }
+   ]
+  },
+  {
+   "id": "total-tokens-line",
+   "verdict": "unstable",
+   "title": {
+    "en": "The `<total_tokens>` budget line is sent or not per session; opus and sonnet samples lose it from 2.1.314",
+    "zh": "`<total_tokens>` 预算行是否发送按会话而定；opus 与 sonnet 样本自 2.1.314 起没有它"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet"
+     ],
+     "versions": [
+      "2.1.314"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "sys": "<total_tokens>"
+    },
+    {
+     "ctx": "<total_tokens>"
+    }
+   ]
+  },
+  {
+   "id": "opus-prompt-sentences",
+   "verdict": "unstable",
+   "title": {
+    "en": "Two opus-5-5 prompt passages (original games, walk away) alternate per session",
+    "zh": "opus-5-5 提示词中的两段话（原创游戏、可以离开）按会话交替"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.314",
+      "2.1.316",
+      "2.1.317"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "sys": "Do build original games"
+    },
+    {
+     "sys": "should be able to walk away"
+    }
+   ]
+  },
+  {
+   "id": "tool-provenance-beta",
+   "verdict": "unstable",
+   "title": {
+    "en": "The tool-provenance beta is on one default sample only",
+    "zh": "tool-provenance beta 只出现在一份默认请求样本上"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.318",
+      "2.1.319"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "beta": "tool-provenance-2026-10-26"
+    }
+   ]
+  },
+  {
+   "id": "privacy-paragraph-floor",
+   "verdict": "caveat",
+   "title": {
+    "en": "The privacy paragraph and the reworded email reminder need client 2.1.321 as well as a server flag: 2.1.319 builds captured in the same minutes send neither",
+    "zh": "隐私段落与改写的邮箱提醒除服务端开关外还需要 2.1.321 客户端：同几分钟内采集的 2.1.319 构建两者都不发送"
+   },
+   "scope": [
+    {
+     "axes": [
+      "sonnet",
+      "haiku"
+     ],
+     "versions": [
+      "2.1.321"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "sys": "You must treat information you learn about the user and their project as private"
+    },
+    {
+     "ctx": "The user's email address is"
+    }
+   ]
+  }
+ ]
+}
