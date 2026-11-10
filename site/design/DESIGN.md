@@ -218,7 +218,8 @@ Site views:
   structured "what changed"; hidden ranges show a "N versions not captured" gap marker;
   chips/items are click-through to the matching Compare section. A row whose changes
   `corpus/annotations.json` accounts for — server-side rollouts, per-capture toggles, account
-  state, capture artifacts — carries a note badge ("not a version change" when that is all of
+  state, capture artifacts — or that the capture cycle's control / repeat found to be
+  server-side or unstable (`attribution.json`) carries a note badge ("not a version change" when that is all of
   it, with the summary dimmed; "partly not the version"; "note"); the Explorer's what-changed
   box and Compare (for adjacent versions) list the notes with their verdicts.
 - **Explorer** — six tabs grouped **Request** (System prompt · Messages · Tools · Params),

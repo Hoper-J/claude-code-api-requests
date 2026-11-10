@@ -7,13 +7,16 @@ corpus/
 ├── versions/<v>/full.json      # capture output (request/response/TLS)
 ├── versions/<v>/status.json    # derived index
 ├── versions/<v>/variants/      # non-default model for that version, e.g. fable-5
+├── versions/<v>/attribution.json   # each change classified at capture time: version / server / unstable
+├── versions/<v>/controls/ repeats/ # the control / repeat capture behind that verdict, kept when it shows something
+├── annotations.json            # the deltas that are not version changes (read by the site, named in findings.md)
 ├── manifest.json               # aggregate counts + tls_groups
 ├── example-artifacts/          # sample files loaded at capture time (CLAUDE.md/skill/mcp/memory)
 ├── changelog/CHANGELOG.md      # official release-notes snapshot
 └── SCHEMA.md / findings.md      # docs
 ```
 
-The corpus is written into this dir's `versions/` and `manifest.json` by `../capture/capture.sh`. `ccwrap` is installed with `npm i -g @hoper-j/ccwrap`; the capture commands:
+The corpus is written into this dir's `versions/` and `manifest.json` by `../capture/capture.sh`; a new version is captured as one cycle — default request, variants, control and repeat — by `../capture/cycle.sh`. `ccwrap` is installed with `npm i -g @hoper-j/ccwrap`; the capture commands:
 
 ```bash
 # First run: log in inside an isolated config dir, with your own account
