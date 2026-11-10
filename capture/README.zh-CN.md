@@ -5,8 +5,9 @@
 跨版本抓 Claude Code 的 `--full` 请求/响应/TLS，写进本项目的 `../corpus`。
 
 ```
-capture.sh                  ← 自包含包装:隔离配置 + 示例文件环境 + 写进 ../corpus
-   └─ capture-version-matrix.sh   ← 引擎:列版本→安装→ccwrap 抓取→分类→汇总 manifest→断点续跑
+cycle.sh                    ← 每个版本一次采集周期:默认请求 + 变体 + 对照/重采归因
+   └─ capture.sh               ← 自包含包装:隔离配置 + 示例文件环境 + 写进 ../corpus
+      └─ capture-version-matrix.sh   ← 引擎:列版本→安装→ccwrap 抓取→分类→汇总 manifest→断点续跑
 ```
 
 ## 外部依赖
@@ -46,16 +47,33 @@ CLAUDE_CONFIG_DIR=~/.claude-demo-capture claude login
 
 `capture.sh` 是个包装，你写在它后面的参数会原样转交给真正干活的引擎 `capture-version-matrix.sh`——引擎认的参数（`--only/--force/--registry/--npm-cache/--skip-preflight/--reclassify/--install-timeout` 等，完整列表跑 `capture-version-matrix.sh --help`）都能直接用。唯一的例外是 `--no-sanitize`，它由 `capture.sh` 自己处理（不转交引擎，作用见下文「自动脱敏」）。
 
+## 每个版本一次周期（cycle.sh）
+
+```bash
+capture/cycle.sh 2.1.322                 # 一个新版本需要的全部采集，在同一时段完成
+capture/cycle.sh 2.1.322 --controls canonical   # 只在默认请求上做归因采集
+capture/cycle.sh 2.1.322 --controls none        # 只采样本
+```
+
+单次采集分不清版本变化与服务端变化：同一构建换一天会发出不同的请求，还有几个字段在相邻两次采集之间不一致。所以一个周期会连续采集：
+
+1. 默认请求与钉定模型变体（每个家族取该版本当时的那一代），对输掉 MCP 连接竞速的样本做一次空闲重采；
+2. 在与上一版相比有变化的每条轴上，再采一份**重采**（这个构建再采一次）和一份**对照**（上一个构建、同一模型、现在采）——先采完所有轴的重采。
+
+随后 `node site/scripts/attribute.js` 把每个行级的变更项分类——*version*（对照仍是旧状态）、*server*（对照已经是新状态）、*unstable*（重采与新样本不一致）——写入 `versions/<v>/attribution.json`，站点据此标注这些 delta。两份采集缺一不可：缺少其中一份时什么都不写入，该版本保持未完成。能说明问题的对照或重采会在脱敏后保留在 `versions/<v>/controls/` 或 `repeats/` 下，其余丢弃。没有变化的版本不产生额外采集，模型交接的那一步跳过，脚本可重复执行——中断的运行会从停下的地方继续；某个版本补采之后，它后一个版本的归因会以新的前一版重做。
+
+**方法的局限**：所有采集共用一个客户端配置目录，每个构建都会把自己的功能开关缓存留给下一次运行，不论下一次是哪个版本（2.1.322 的默认样本就是一例，见 [findings](../corpus/findings.zh-CN.md#与版本无关的差异)）。先采重采可以让它们不受旧构建开关的影响，但挡不住下一个版本的第一次采集；只该给新构建的开关也可能传到对照里，被读作 *server*。
+
 ## 查看新版本（watch-versions）
 
 ```bash
-capture/watch-versions.sh                      # 单次轮询:npm 有缺失版本就 抓取→脱敏→刷新官方 changelog 快照→重建 data.js + changelog 数据
+capture/watch-versions.sh                      # 单次轮询:对 npm 有而语料没有的版本、以及周期尚未完成的版本运行 cycle.sh→脱敏→刷新官方 changelog 快照→重建 data.js + changelog 数据
 capture/watch-versions.sh --push               # 追加 git commit + push(含 changelog 快照;未配置 remote 时自动跳过)
 capture/watch-versions.sh --install-launchd    # 生成 ~/Library/LaunchAgents 的 plist(默认每小时,带 --push)
 launchctl load ~/Library/LaunchAgents/com.lineage.watch-versions.plist    # 启用定时
 ```
 
-无新版本时几秒退出（npm 不可达视为瞬态，下轮重试），并发由锁防护，日志在 `corpus/_cache/watch.log`（gitignored）。changelog 快照拉取失败不影响主流程（保持已提交快照，新版本暂显"暂无条目"空态，下轮自愈），中文译文是独立环节，见 [../site/i18n/README.zh-CN.md](../site/i18n/README.zh-CN.md)。
+无事可做时几秒退出（npm 不可达视为瞬态，下轮重试），日志在 `corpus/_cache/watch.log`（gitignored）。一个版本在周期完成之前会一直留在清单上，不论新旧——每次运行取最新的五个，积压会在几次运行内清空；想让某个版本保持现状，手动创建 `corpus/_cache/cycle-done/<version>` 即可。某一项仍缺失时，已采到的内容照样重建；只有脱敏失败才会全部停下。同一时间只有一个采集在运行：`corpus/_cache/watch.lock` 记录持有者的 PID，被强行终止的运行留下的锁由下一次运行接管。changelog 快照拉取失败不影响主流程（保持已提交快照，新版本暂显"暂无条目"空态，下轮自愈），中文译文是独立环节，见 [../site/i18n/README.zh-CN.md](../site/i18n/README.zh-CN.md)。
 
 ## 自动脱敏
 
@@ -71,7 +89,7 @@ launchctl load ~/Library/LaunchAgents/com.lineage.watch-versions.plist    # 启�
 
 ## 踩坑记录
 
-- **npm install 超时**：较新版本打包了 ~200MB 原生二进制（Bun），慢链路下首装要 ~400s。引擎默认 `--install-timeout` 已抬到 700（给 ~400s 的安装留足冗余，npm 自带的 fetch-timeout 仍兜住真正卡死的连接），并默认复用全局缓存（`~/.npm`，重装秒级）——默认走官方 registry，不需要镜像。
+- **npm install 超时**：较新版本打包了 ~200MB 原生二进制（Bun），慢链路下首装要 ~400s。引擎默认 `--install-timeout` 为 1800（慢链路上出现过 1,300s 的安装，npm 自带的 fetch-timeout 仍兜住真正卡死的连接），并默认复用全局缓存（`~/.npm`，重装秒级）——默认走官方 registry，不需要镜像。
 - **中国大陆等访问官方 registry 缓慢的网络**：可加 `--registry <你的镜像>`（如 `https://registry.npmmirror.com`）加速安装，这是可选项，不影响抓到的语料。
 - **install 1s 就 EACCES**：`~/.npm` 有 root-owned 文件 → `sudo chown -R "$(id -u):$(id -g)" ~/.npm`。
 - **预检失败（"could not record /v1/messages"）**：单发试抓有时不稳定，setup 验证过就 `--skip-preflight` 跳过。

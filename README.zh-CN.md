@@ -49,6 +49,7 @@ git clone https://github.com/Hoper-J/claude-code-api-requests && cd claude-code-
 |---|---|---|
 | `./serve.sh [--no-open]`（`PORT=` 可改端口） | 一键本地预览 | [site/README.zh-CN.md](site/README.zh-CN.md) |
 | `capture/capture.sh …` | 抓取（**自动脱敏**），可用 flag：`--only`/`--force`/`--reclassify`/`--variant --model`/`--help` | [capture/README.zh-CN.md](capture/README.zh-CN.md) |
+| `capture/cycle.sh <version>… [--controls all\|canonical\|none]` | 每个版本一次采集周期：默认请求 + 变体，再加一份对照与一份重采，把每处变化分类为版本 / 服务端 / 不稳定 | [capture/README.zh-CN.md](capture/README.zh-CN.md#每个版本一次周期cyclesh) |
 | `capture/watch-versions.sh [--push\|--install-launchd]` | 轮询 npm 新版本：抓取→脱敏→刷新 changelog 快照→重建数据与离线产物 | [capture/README.zh-CN.md](capture/README.zh-CN.md) |
 | `node sanitize/sanitize.js [--check]` | 脱敏，`--check` 只检不改 | [sanitize/README.zh-CN.md](sanitize/README.zh-CN.md) |
 | `node site/scripts/build-data.js corpus [--emit-json site/public/data]` | 语料 → `data.js` + 静态 JSON API，自带 PII 检测 | [site/README.zh-CN.md](site/README.zh-CN.md) |

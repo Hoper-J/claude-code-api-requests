@@ -207,7 +207,16 @@ function DeltaNotes({ row, t, style }) {
         {ids.map(id => { const n = noteOf(id); if (!n) return null; return (
           <li key={id} style={{ display:"grid", gridTemplateColumns:"max-content 1fr", gap:10, alignItems:"baseline" }}>
             <Tag style={{ fontSize:"var(--t-caption)" }}>{t.notes.verdict[n.verdict] || n.verdict}</Tag>
-            <span style={{ fontFamily:"var(--font-ui)", fontSize:"var(--t-sm)", lineHeight:1.5, color:"var(--text-body)" }}>{inlineCode(noteTitle(id, t))}</span>
+            <span style={{ fontFamily:"var(--font-ui)", fontSize:"var(--t-sm)", lineHeight:1.5, color:"var(--text-body)" }}>
+              {inlineCode(noteTitle(id, t))}
+              {/* capture-time attribution: the items themselves, first few */}
+              {row.notes_auto && row.notes_auto[id] && (
+                <span style={{ display:"grid", gap:2, marginTop:4, fontFamily:"var(--font-mono)", fontSize:"var(--t-micro)", color:"var(--text-muted)" }}>
+                  {row.notes_auto[id].items.map((s, i) => <span key={i} style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{s}</span>)}
+                  {row.notes_auto[id].n > row.notes_auto[id].items.length && <span style={{ color:"var(--text-faint)" }}>+{row.notes_auto[id].n - row.notes_auto[id].items.length}</span>}
+                </span>
+              )}
+            </span>
           </li>); })}
       </ul>
       <a href={t.notes.href} target="_blank" rel="noopener noreferrer"
@@ -231,7 +240,7 @@ function TimelineView({ t, go, lens }) {
         if (lr.handover && dispDelta && dispDelta.model_changed) { dispDelta = { ...dispDelta }; delete dispDelta.model_changed; }
         return {
         row: { ...(idxByV.get(lr.version) || { version: lr.version, result: "ok" }),
-          model: lr.model, tools_count: lr.tools_count, delta: dispDelta, notes: lr.notes, notes_all: lr.notes_all,
+          model: lr.model, tools_count: lr.tools_count, delta: dispDelta, notes: lr.notes, notes_all: lr.notes_all, notes_auto: lr.notes_auto,
           lensInfo: { lens, sample: lr.sample, sourceSwitch: !!lr.sourceSwitch, handover: lr.handover || null } },
         gap: 0, gapFrom: null, gapTo: null }; })
     : shown.map((row,i)=>{

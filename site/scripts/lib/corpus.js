@@ -1,8 +1,13 @@
 /* Lineage — corpus access shared by the build and audit tools.
 
    FAMILIES is the single table of model-family axes: per family, the pinned variants that
-   represent it (newest generation first) and the pattern that says "the default request
-   itself belongs to this family". Adding a generation = one entry at the head of `variants`.
+   represent it (newest generation first), the version each of them starts at, and the pattern
+   that says "the default request itself belongs to this family". Adding a generation = one
+   entry at the head of `variants` plus its first version in `since`.
+
+   pinnedModels(version) lists the models a capture cycle pins at a version: per family, the
+   generation that was current then. A newer one must not be captured on an older version —
+   the timeline would show its handover there.
 
    axisChains(corpusDir) resolves, for the default axis ("canonical") and each family axis,
    the sample that stands for the axis at every version — the same resolution the site's
@@ -13,14 +18,21 @@ const path = require("path");
 const { itemsOf } = require("./items.js");
 
 const FAMILIES = {
-  sonnet: { variants: ["claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-5"], canonical: /^claude-sonnet/ },
-  haiku:  { variants: ["claude-haiku-5-5", "claude-haiku-4-5"], canonical: /^claude-haiku/ },
-  fable:  { variants: ["claude-fable-5-2", "claude-fable-5-1", "claude-fable-5-1m"], canonical: /^claude-fable/ },
+  sonnet: { variants: ["claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-5"], canonical: /^claude-sonnet/,
+            since: { "claude-sonnet-5-5": "2.1.284", "claude-sonnet-5": "2.1.197", "claude-sonnet-4-5": "2.0.51" } },
+  haiku:  { variants: ["claude-haiku-5-5", "claude-haiku-4-5"], canonical: /^claude-haiku/,
+            since: { "claude-haiku-5-5": "2.1.293", "claude-haiku-4-5": "2.0.0" } },
+  fable:  { variants: ["claude-fable-5-2", "claude-fable-5-1", "claude-fable-5-1m"], canonical: /^claude-fable/,
+            since: { "claude-fable-5-2": "2.1.321", "claude-fable-5-1": "2.1.257", "claude-fable-5-1m": "2.1.170" } },
 };
+const MODEL_OF = { "claude-fable-5-1m": "claude-fable-5[1m]" };   // where the variant id is not the model name
 const AXES = ["canonical", ...Object.keys(FAMILIES)];
 
 const skey = (v) => v.split(".").map(Number);
 const cmpV = (a, b) => { const x = skey(a), y = skey(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+const modelOf = (variantId) => MODEL_OF[variantId] || variantId;
+const pinnedModels = (version) => Object.values(FAMILIES)
+  .map((f) => f.variants.find((id) => cmpV(version, f.since[id]) >= 0)).filter(Boolean).map(modelOf);
 const shortM = (m) => String(m || "").replace(/^claude-/, "").replace(/-\d{8}$/, "");
 
 function betasOf(headers) {
@@ -72,4 +84,4 @@ function axisChains(corpusDir, opts) {
   return { versions, chains };
 }
 
-module.exports = { FAMILIES, AXES, cmpV, shortM, betasOf, readSample, readJSON, axisChains };
+module.exports = { FAMILIES, AXES, cmpV, modelOf, pinnedModels, shortM, betasOf, readSample, readJSON, axisChains };

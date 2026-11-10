@@ -5,8 +5,9 @@
 Captures the `--full` request/response/TLS that each Claude Code version sends, across versions, into this project's `../corpus`.
 
 ```
-capture.sh                  ← self-contained wrapper: isolated config + sample-file env + writes into ../corpus
-   └─ capture-version-matrix.sh   ← engine: list versions → install → ccwrap capture → classify → aggregate manifest → resume
+cycle.sh                    ← one capture cycle per version: default request + variants + control/repeat attribution
+   └─ capture.sh               ← self-contained wrapper: isolated config + sample-file env + writes into ../corpus
+      └─ capture-version-matrix.sh   ← engine: list versions → install → ccwrap capture → classify → aggregate manifest → resume
 ```
 
 ## External dependencies
@@ -46,16 +47,33 @@ CLAUDE_CONFIG_DIR=~/.claude-demo-capture claude login
 
 `capture.sh` is a wrapper: the arguments you put after it are passed straight through to the engine `capture-version-matrix.sh` that does the real work — any argument the engine accepts (`--only/--force/--registry/--npm-cache/--skip-preflight/--reclassify/--install-timeout` etc., full list via `capture-version-matrix.sh --help`) works directly. The one exception is `--no-sanitize`, which `capture.sh` consumes itself (not passed to the engine; see "Auto-sanitize" below).
 
+## One cycle per version (cycle.sh)
+
+```bash
+capture/cycle.sh 2.1.322                 # everything a new version needs, in one window
+capture/cycle.sh 2.1.322 --controls canonical   # attribution captures on the default request only
+capture/cycle.sh 2.1.322 --controls none        # samples only
+```
+
+A single capture cannot tell a version change from a server-side one: the same build sends a different request on another day, and a few fields vary from one capture to the next. So a cycle captures, back to back:
+
+1. the default request and the pinned-model variants (per family, the generation that is current at that version), with one idle re-capture for any sample that lost the MCP connect race;
+2. on every axis whose step from the previous version shows a change, a **repeat** (this build, once more) and a **control** (the previous build, same model, captured now) — the repeats of all axes first.
+
+`node site/scripts/attribute.js` then classifies each changed line-level item — *version* (the control still has the old state), *server* (the control already has the new one), *unstable* (the repeat disagrees) — into `versions/<v>/attribution.json`, which the site reads to mark those deltas. It takes both captures: with one of them missing nothing is stored and the version stays unfinished. A control or repeat that shows something is kept, sanitized, under `versions/<v>/controls/` or `repeats/`; the rest is discarded. Versions with no change cost no extra capture, model-handover steps are skipped, and the script is idempotent — a run cut short resumes where it stopped, and when a version is captured late, the attribution of the one after it is redone against the new predecessor.
+
+**A limit of the method**: every run shares one client config directory, where a build leaves its feature flags cached for the next run, whatever version that is (the 2.1.322 default sample shows the effect, see [findings](../corpus/findings.md#differences-that-arent-about-the-version)). Taking the repeats first keeps the older build's flags out of them, but not out of the next version's first capture; and a flag meant for the new build alone can reach the control and read as *server*.
+
 ## Watching for new versions (watch-versions)
 
 ```bash
-capture/watch-versions.sh                      # single poll: if npm has missing versions, capture → sanitize → refresh official changelog snapshot → rebuild data.js + changelog data
+capture/watch-versions.sh                      # single poll: run cycle.sh on the versions npm has and the corpus lacks, and on those whose cycle is unfinished → sanitize → refresh official changelog snapshot → rebuild data.js + changelog data
 capture/watch-versions.sh --push               # also git commit + push (incl. changelog snapshot; auto-skips if no remote is configured)
 capture/watch-versions.sh --install-launchd    # generate a ~/Library/LaunchAgents plist (hourly by default, with --push)
 launchctl load ~/Library/LaunchAgents/com.lineage.watch-versions.plist    # enable the schedule
 ```
 
-With no new version it exits in seconds (an unreachable npm is treated as transient, retried next round); concurrency is guarded by a lock; logs go to `corpus/_cache/watch.log` (gitignored). A failed changelog-snapshot fetch doesn't affect the main flow (the committed snapshot is kept; a new version temporarily shows the "no entry" state, self-healing next round); Chinese translations are a separate step, see [../site/i18n/README.md](../site/i18n/README.md).
+With nothing to do it exits in seconds (an unreachable npm is treated as transient, retried next round); logs go to `corpus/_cache/watch.log` (gitignored). A version stays on the list until its cycle is complete, whatever its age — the newest five per run, so a backlog drains over several runs; to leave one as it is, create `corpus/_cache/cycle-done/<version>` by hand. What a run did capture is rebuilt even when something else is still missing; only a failed sanitize stops everything. One capture run at a time: `corpus/_cache/watch.lock` holds the owner's PID, and the lock of a run that was killed is taken over by the next one. A failed changelog-snapshot fetch doesn't affect the main flow (the committed snapshot is kept; a new version temporarily shows the "no entry" state, self-healing next round); Chinese translations are a separate step, see [../site/i18n/README.md](../site/i18n/README.md).
 
 ## Auto-sanitize
 
@@ -71,7 +89,7 @@ With no new version it exits in seconds (an unreachable npm is treated as transi
 
 ## Gotchas
 
-- **npm install timeout**: newer versions package a ~200MB native binary (Bun); on a slow link the first install takes ~400s. The engine's default `--install-timeout` is raised to 700 (leaving headroom for a ~400s install; npm's own fetch-timeout still guards a truly stuck connection), and it reuses the global cache by default (`~/.npm`, so a reinstall is near-instant) — the default uses the official registry, no mirror needed.
+- **npm install timeout**: newer versions package a ~200MB native binary (Bun); on a slow link the first install takes ~400s. The engine's default `--install-timeout` is 1800 (a slow link has needed 1,300s; npm's own fetch-timeout still guards a truly stuck connection), and it reuses the global cache by default (`~/.npm`, so a reinstall is near-instant) — the default uses the official registry, no mirror needed.
 - **Networks where the official registry is slow (e.g. mainland China)**: you can add `--registry <your mirror>` (e.g. `https://registry.npmmirror.com`) to speed up the install; this is optional and doesn't affect the captured corpus.
 - **EACCES within 1s of install**: `~/.npm` has root-owned files → `sudo chown -R "$(id -u):$(id -g)" ~/.npm`.
 - **Preflight failure ("could not record /v1/messages")**: a single trial capture is sometimes flaky; once setup is verified, use `--skip-preflight` to skip it.

@@ -17,17 +17,24 @@
       gets at N+1, or the reverse);
    3. annotation scope — every row an annotation names must really carry a matching change;
    4. findings — every annotation is named in the last column of a table row in
-      findings.md and findings.zh-CN.md, and every id named there exists.
+      findings.md and findings.zh-CN.md, and every id named there exists;
+   5. attribution — where capture/cycle.sh left versions/<v>/attribution.json, an item it
+      found to be a version change must not be claimed by a non-version annotation.
+      (Items it found server-side or unstable are marked on the site automatically; the
+      report lists them so they can be written up in findings.)
 
    A candidate is "explained" when an annotation whose scope covers that row accounts for
-   the item. --strict exits 1 on any unexplained candidate or failed scope check (the CI
-   gate); without it the exit code is always 0. --json prints the full report. */
+   the item, or when the version's own attribution settled it — as the server's, as varying
+   from capture to capture, or as the build's. --strict exits 1 on any unexplained candidate
+   or failed scope check (the CI gate); without it the exit code is always 0. --json prints
+   the full report. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const { AXES, cmpV, axisChains } = require("./lib/corpus.js");
-const { diffItems, labelOf } = require("./lib/items.js");
-const { VERDICTS, loadAnnotations, notesFor } = require("./lib/annotations.js");
+const { diffItems, labelOf, matchItem } = require("./lib/items.js");
+const { VERDICTS, NON_VERSION, loadAnnotations, notesFor } = require("./lib/annotations.js");
+const { attributionOf } = require("./lib/attribution.js");
 
 const args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
@@ -47,13 +54,13 @@ const annotations = loadAnnotations(corpusDir);
 const vIndex = new Map(versions.map((v, i) => [v, i]));
 
 /* per axis: rows with the diff from the previous row on that axis */
-const rows = {};   // axis -> [{ version, sample, model, diff, handover }]
+const rows = {};   // axis -> [{ version, prev, sample, model, diff, handover }]
 for (const axis of AXES) {
   const chain = chains[axis]; rows[axis] = [];
   for (let i = 0; i < chain.length; i++) {
     const cur = chain[i], prev = i ? chain[i - 1] : null;
     rows[axis].push({
-      version: cur.version, sample: cur.sample, model: cur.model, captured_at: cur.captured_at,
+      version: cur.version, prev: prev ? prev.version : null, sample: cur.sample, model: cur.model, captured_at: cur.captured_at,
       diff: prev ? diffItems(prev.items, cur.items) : [],
       handover: !!prev && String(prev.model).replace(/-\d{8}$/, "") !== String(cur.model).replace(/-\d{8}$/, ""),
     });
@@ -128,11 +135,14 @@ const notesAt = (axis, version) => {
   if (!noteCache.has(k)) { const r = rowAt(axis, version); noteCache.set(k, notesFor(annotations, axis, version, r ? r.diff : [])); }
   return noteCache.get(k);
 };
+// what capture/cycle.sh found for an item of the row, null when it says nothing
+const attributedAs = (axis, version, id) => { const r = rowAt(axis, version), at = r && attributionOf(corpusDir, version, axis, r.prev); return at ? at.of(id) : null; };
 const unexplained = [], explained = [];
 for (const c of candidates.values()) {
   if (since && cmpV(c.version, since) < 0) continue;
   const n = notesAt(c.axis, c.version);
-  (n.covered.has(c.id) || n.real.has(c.id) ? explained : unexplained).push(c);
+  const settled = n.covered.has(c.id) || n.real.has(c.id) || ["server", "unstable", "version"].includes(attributedAs(c.axis, c.version, c.id));
+  (settled ? explained : unexplained).push(c);
 }
 
 /* ---------- 3. annotation checks ---------- */
@@ -171,6 +181,22 @@ for (const name of ["findings.md", "findings.zh-CN.md"]) {
   for (const id of named) if (!seen.has(id)) problems.push(`${name}: names an unknown annotation ${id}`);
 }
 
+/* ---------- 5. capture-time attribution vs annotations ---------- */
+const attributed = [];
+for (const axis of AXES) for (const r of rows[axis]) {
+  const at = attributionOf(corpusDir, r.version, axis, r.prev); if (!at) continue;
+  const n = notesAt(axis, r.version);
+  const nonVersion = annotations.filter((an) => n.notes.some((x) => x.id === an.id && NON_VERSION.has(x.verdict)));
+  for (const it of r.diff) {
+    const v = at.of(it.id);
+    if ((v === "server" || v === "unstable") && !n.covered.has(it.id)) attributed.push({ row: axis + " " + r.version, verdict: v, item: labelOf(it.id, 110) });
+    // the control still lacks it, so the build did it: a non-version annotation must not match it
+    if (v === "version" && !n.real.has(it.id)) for (const an of nonVersion) {
+      if ((an.match || []).some((m) => matchItem(m, it))) problems.push(`${r.version} ${axis}: attribution found a version change where annotation ${an.id} matches — ${labelOf(it.id, 70)}`);
+    }
+  }
+}
+
 /* ---------- report ---------- */
 const group = (list) => {
   const g = new Map();
@@ -181,6 +207,7 @@ const report = {
   versions: versions.length, annotations: annotations.length,
   candidates: explained.length + unexplained.length, explained: explained.length, unexplained: unexplained.length,
   unexplained_rows: group(unexplained).map(([k, cs]) => ({ row: k, items: cs.map((c) => ({ change: c.change, why: [...c.why].join("+"), item: labelOf(c.id, 110) })) })),
+  attributed,   // found server-side / unstable at capture time, with no annotation yet (informational)
   problems,
 };
 if (flag("--json")) console.log(JSON.stringify(report, null, 1));
@@ -190,6 +217,11 @@ else {
     console.log(`  ${r.row}`);
     for (const it of r.items.slice(0, 8)) console.log(`      ${it.change.padEnd(7)} [${it.why}] ${it.item}`);
     if (r.items.length > 8) console.log(`      … ${r.items.length - 8} more`);
+  }
+  if (attributed.length) {
+    console.log(`  attributed at capture time, no annotation yet (${attributed.length} item(s)):`);
+    for (const a of attributed.slice(0, 10)) console.log(`      ${a.row}  ${a.verdict.padEnd(8)} ${a.item}`);
+    if (attributed.length > 10) console.log(`      … ${attributed.length - 10} more`);
   }
   for (const p of problems) console.log(`  ! ${p}`);
 }

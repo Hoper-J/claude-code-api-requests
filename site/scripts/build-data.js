@@ -36,6 +36,9 @@
                   changes (server-side rollouts, per-capture toggles, account state,
                   capture artifacts). Each row whose line-level diff an annotation
                   matches carries the annotation ids; NOTES holds their verdict + title.
+                  versions/<v>/attribution.json (written by capture/cycle.sh from a
+                  same-window control + repeat capture) adds the items found to be
+                  server-side or unstable at capture time, as "auto:" notes.
    7. PII GATE  — after serialization, scan for raw home paths / emails /
                   sk-ant tokens; exit(1) loudly if anything survived.
 
@@ -48,6 +51,7 @@ const path = require("path");
 const { FAMILIES } = require("./lib/corpus.js");
 const { itemsOf, diffItems, kindOf, toolOf } = require("./lib/items.js");
 const { loadAnnotations, notesFor, NON_VERSION } = require("./lib/annotations.js");
+const { attributionOf, itemHash } = require("./lib/attribution.js");
 
 const args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
@@ -410,33 +414,52 @@ const annotations = loadAnnotations(corpusDir);
 const usedNotes = new Set();
 // the part of a row's delta an item belongs to: sys, ctx, tool:<name>, beta:<name>, param:<key>
 const partOf = id => { const k = kindOf(id); return k === "sys" || k === "ctx" ? k : k === "tl" ? "tool:" + toolOf(id) : id; };
-// Notes on the step from prev to (version, cur) along an axis -> null, or
+// Automatic notes: what the capture-time attribution found (see lib/attribution.js).
+const AUTO_NOTES = {
+  "auto:server":   { verdict: "server", auto: true, title: { en: "The previous build, captured again in the same window, sends these too — the day changed them, not the build", zh: "同一时段重采的上一个构建同样发送这些内容——变化来自日期，不是构建" } },
+  "auto:unstable": { verdict: "unstable", auto: true, title: { en: "A second capture of this build in the same window differs on these", zh: "同一时段对这个构建的再次采集在这些项上不一致" } },
+};
+// Notes on the step from (prevVersion, prev) to (version, cur) along an axis -> null, or
 //   ids    the notes to show; a "version" entry acknowledges a real change and is not one of them
 //   all    every changed item is accounted for by a non-version note
 //   on     { id: [part…] }  what each note is about
 //   whole  [part…]          the parts that non-version notes account for completely
-function rowNotes(axis, version, prev, cur) {
+//   auto   { "auto:…": { n, items } }  the items behind an automatic note, the first few
+function rowNotes(axis, version, prevVersion, prev, cur) {
   if (!prev || !cur) return null;
   const diff = diffItems(prev._items, cur._items);
   if (!diff.length) return null;
-  const shown = notesFor(annotations, axis, version, diff).notes.filter(x => x.verdict !== "version");
+  const { notes } = notesFor(annotations, axis, version, diff);
+  const shown = notes.filter(x => x.verdict !== "version");
+  // attribution speaks where no entry does
+  const attr = attributionOf(corpusDir, version, axis, prevVersion);
+  const auto = {};
+  if (attr) for (const it of diff) {
+    const v = attr.of(it.id);
+    if ((v !== "server" && v !== "unstable") || notes.some(x => x.on.has(it.id))) continue;
+    const id = "auto:" + v;
+    (auto[id] = auto[id] || { on: new Set(), items: [] }).on.add(it.id);
+    auto[id].items.push(attr.items.get(itemHash(it.id)).t);
+  }
+  for (const [id, x] of Object.entries(auto)) shown.push({ id, verdict: AUTO_NOTES[id].verdict, on: x.on });
   if (!shown.length) return null;
   shown.forEach(x => usedNotes.add(x.id));
   const nonVersion = new Set(shown.filter(x => NON_VERSION.has(x.verdict)).flatMap(x => [...x.on]));
   const open = new Set(diff.filter(it => !nonVersion.has(it.id)).map(it => partOf(it.id)));   // parts with a change left over
   const parts = ids => [...new Set([...ids].map(partOf))];
   return { ids: shown.map(x => x.id), all: open.size === 0 && shown.every(x => NON_VERSION.has(x.verdict)),
-    on: Object.fromEntries(shown.map(x => [x.id, parts(x.on)])), whole: parts(diff.map(it => it.id)).filter(p => !open.has(p)) };
+    on: Object.fromEntries(shown.map(x => [x.id, parts(x.on)])), whole: parts(diff.map(it => it.id)).filter(p => !open.has(p)),
+    auto: Object.keys(auto).length ? Object.fromEntries(Object.entries(auto).map(([id, x]) => [id, { n: x.items.length, items: x.items.slice(0, 6) }])) : null };
 }
-const attachNotes = (row, nr) => { if (!nr) return; row.notes = nr.ids; row.notes_on = nr.on; if (nr.whole.length) row.notes_whole = nr.whole; if (nr.all) row.notes_all = true; };
+const attachNotes = (row, nr) => { if (!nr) return; row.notes = nr.ids; row.notes_on = nr.on; if (nr.whole.length) row.notes_whole = nr.whole; if (nr.all) row.notes_all = true; if (nr.auto) row.notes_auto = nr.auto; };
 
 const deltas = {}, canonNotes = {};
-let prevMain = null;
+let prevMain = null, prevMainV = null;
 for (const v of versions) {
   const cur = parsed[v]; if (!cur) continue;
   deltas[v] = prevMain ? computeDelta(prevMain, cur) : null;
-  if (prevMain && !cur.aux) canonNotes[v] = rowNotes("canonical", v, prevMain, cur);
-  if (!cur.aux) prevMain = cur;
+  if (prevMain && !cur.aux) canonNotes[v] = rowNotes("canonical", v, prevMainV, prevMain, cur);
+  if (!cur.aux) { prevMain = cur; prevMainV = v; }
 }
 
 /* ---------- index (newest first) ---------- */
@@ -479,7 +502,7 @@ for (const [fam, def] of Object.entries(FAMILIES)) {
       }
       if (shortM(prevDet.model) !== shortM(det.model)) row.handover = { from: shortM(prevDet.model), to: shortM(det.model) };
       row.delta = d;
-      attachNotes(row, rowNotes(fam, v, prevDet, det));
+      attachNotes(row, rowNotes(fam, v, chain[chain.length - 1].version, prevDet, det));
     } else row.delta = null;
     chain.push(row);
     prevDet = det; prevSample = sample;
@@ -495,6 +518,7 @@ const COUNTS = { total: versions.length, ok: mains, aux: AUX.size, fail: failSet
 /* ---------- serialize + PII gate ---------- */
 const NOTES = {};
 for (const a of annotations) if (usedNotes.has(a.id)) NOTES[a.id] = { verdict: a.verdict, title: a.title };
+for (const [id, n] of Object.entries(AUTO_NOTES)) if (usedNotes.has(id)) NOTES[id] = n;
 const out = { COUNTS, BLOCKS, TOOLDEFS, MESSAGES, VERSIONS, INDEX, LENSES, NOTES };
 const json = JSON.stringify(out);
 const leaks = [];

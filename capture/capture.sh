@@ -22,6 +22,9 @@
 # Every run ends with an automatic in-place PII sanitize of ./corpus
 # (sanitize/sanitize.js, idempotent). Skip it with --no-sanitize (debug only —
 # raw captures carry operator PII; the pre-commit gate will still block commits).
+#
+# Exit codes: the engine's own, or 3 when that sanitize failed — corpus/ then holds raw
+# identifiers and must not be committed.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -114,7 +117,7 @@ elif [ "$SANITIZE" = 1 ]; then
   if ! node "$PROJ/sanitize/sanitize.js" --corpus "$CORPUS"; then
     echo "ERROR: sanitize failed — corpus may still contain raw PII; do NOT git add." >&2
     echo "       fix and re-run:  node sanitize/sanitize.js" >&2
-    exit 1
+    exit 3
   fi
 else
   echo "[capture] --no-sanitize: corpus left RAW (operator PII on disk); run 'node sanitize/sanitize.js' before committing." >&2

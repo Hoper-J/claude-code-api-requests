@@ -10,6 +10,8 @@
      versions/<v>/full.json
      versions/<v>/status.json
      versions/<v>/variants/*.json + *.status.json
+     versions/<v>/controls/*.json, repeats/*.json   (attribution evidence kept by capture/cycle.sh)
+     versions/<v>/attribution.json
      manifest.json
    Not touched (stay gitignored): install.log / capture.stderr /
      claude-wrapper.sh / _cache/ / _workdir/ / run.log.
@@ -246,6 +248,8 @@ function dayOf(p) {
   if (path.basename(dir) === "variants") {
     cands.push(p.replace(/\.json$/, ".status.json"));
     cands.push(path.join(dir, "..", "status.json"));
+  } else if (path.basename(dir) === "controls" || path.basename(dir) === "repeats") {
+    cands.push(path.join(dir, "..", "status.json"));   // captured in the same window as the version
   } else {
     cands.push(path.join(dir, "status.json"));
   }
@@ -265,12 +269,16 @@ const vroot = path.join(CORPUS, "versions");
 const vdirs = fs.readdirSync(vroot).filter(v => fs.statSync(path.join(vroot, v)).isDirectory()).sort(cmpV);
 for (const v of vdirs) {
   const dir = path.join(vroot, v);
-  for (const f of ["full.json", "status.json"]) {
+  for (const f of ["full.json", "status.json", "attribution.json"]) {
     const p = path.join(dir, f);
     if (fs.existsSync(p)) targets.push(p);
   }
   const vdir = path.join(dir, "variants");
   if (fs.existsSync(vdir)) for (const f of fs.readdirSync(vdir).sort()) if (f.endsWith(".json")) targets.push(path.join(vdir, f));
+  for (const sub of ["controls", "repeats"]) {
+    const sdir = path.join(dir, sub);
+    if (fs.existsSync(sdir)) for (const f of fs.readdirSync(sdir).sort()) if (f.endsWith(".json")) targets.push(path.join(sdir, f));
+  }
 }
 targets.push(path.join(CORPUS, "manifest.json"));
 
@@ -279,7 +287,7 @@ const allLeaks = [];
 for (const p of targets) {
   const raw = fs.readFileSync(p, "utf8");
   const rel = path.relative(CORPUS, p);
-  const isCapture = /\/full\.json$|variants\/(?!.*\.status\.).*\.json$/.test(p.replace(/\\/g, "/"));
+  const isCapture = /\/full\.json$|(variants|controls|repeats)\/(?!.*\.status\.).*\.json$/.test(p.replace(/\\/g, "/"));
   const capDay = isCapture ? dayOf(p) : null;
   if (CHECK) { allLeaks.push(...findLeaks(raw, rel, capDay)); continue; }
   let j;

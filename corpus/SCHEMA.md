@@ -99,7 +99,25 @@ A version timeline shows every difference between two adjacent samples as that v
 - **axes** are the timeline axes: `canonical` (the default request) and the model-family lenses `sonnet` / `haiku` / `fable`.
 - **verdict**: `server` — a server-side rollout or flag (the same build sends it, or stops sending it, on another day); `unstable` — differs between captures of one build taken close together; `account` — state of the capture account; `capture` — a property of that capture, not of the version; `caveat` — a real boundary that needs a note; `unverified` — has the shape of one of the above, not re-captured yet; `version` — acknowledges a real client change that only looks like one of the above (not shown on the site); what it matches on a row belongs to no other entry.
 - **match** works on line-level items — a beta, a body parameter, one line of the system prompt (`sys`) or of the injected context (`ctx`), a tool or one line of its text — so one row's delta can be split between causes.
-- `node site/scripts/audit-corpus.js` looks for the tell-tale shapes in the corpus (a change that reverts within three versions on one axis only; the same change arriving on two axes one version apart) and reports the ones no entry explains; it also checks every entry's scope against the samples and the ids against `findings.md`. `--strict` makes that the exit code (the CI gate).
+- `node site/scripts/audit-corpus.js` looks for the tell-tale shapes in the corpus (a change that reverts within three versions on one axis only; the same change arriving on two axes one version apart) and reports the ones that neither an entry nor the version's own attribution explains; it also checks every entry's scope against the samples and the ids against `findings.md`. `--strict` makes that the exit code (the CI gate).
+
+## `attribution.json` — what a version's delta is made of, decided at capture time
+Written by `capture/cycle.sh` (from 2.1.322) next to a version's samples. On each axis whose step from the previous version shows a change, two more captures are taken in the same window — a **control** (the previous build) and a **repeat** (this build again) — and every changed line-level item is classified.
+
+```jsonc
+{ "schema_version": 1, "version": "2.1.322", "axes": { "canonical": {
+  "sample": "canonical", "prev": "2.1.321", "prev_sample": "canonical",
+  "control": true, "repeat": true,
+  "offset_s": { "control": 412, "repeat": 455 },   // seconds since the cycle started — the window, without a clock time
+  "control_drift": 3, "repeat_drift": 0,           // items by which the control / repeat differ from the stored sample
+  "counts": { "version": 15, "server": 3, "unstable": 0, "unverified": 0 },
+  "items": [ { "h": "…", "k": "sys", "c": "added", "v": "server", "t": "system: …" } ]   // the non-version items only
+} } }
+```
+- *version* — the control still has the old state; *server* — the control already has the new one, so the day changed it, not the build; *unstable* — the repeat disagrees with the new sample; *unverified* — one of the two captures is missing, or the control is in a third state.
+- The verdicts hold for the step from `prev`. Once a version captured late sits in between, readers ignore that axis until the cycle has redone it.
+- `controls/<axis>.json` / `repeats/<axis>.json` hold the control or repeat sample (sanitized) when it showed something; nothing is kept otherwise.
+- The site turns the server / unstable items into automatic notes on the row; `annotations.json` is for what needs a name and a findings row.
 
 ## PII fields
 The PII in the corpus (`metadata.user_id`, the `# userEmail` block, local paths, session headers, capture date, TLS fingerprints) is placeholder-masked by `../sanitize/sanitize.js`: `<user_id>(159 chars)`, `<email>`, `<ja3#N>`. For the exact rules see [../sanitize/README.md](../sanitize/README.md).

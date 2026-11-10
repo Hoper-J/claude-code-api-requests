@@ -99,7 +99,25 @@ versions/2.1.170/
 - **axes** 即时间线的各条轴：`canonical`（默认请求）与模型家族镜头 `sonnet` / `haiku` / `fable`。
 - **verdict**：`server`——服务端灰度或 flag（同一构建在另一天会发送或不再发送）；`unstable`——同一构建相隔很近的两次采集之间不一致；`account`——采集账号的状态；`capture`——那一次采集的属性，不是版本的属性；`caveat`——真实的边界，但需要附注；`unverified`——形态符合以上某一类，尚未重采验证；`version`——确认某处其实是客户端变更、只是形似以上情况（站点不显示）；它在一行上匹配到的条目不再归入其他条目。
 - **match** 作用在行级的条目上——一个 beta、一个请求体参数、系统提示（`sys`）或注入上下文（`ctx`）的一行、一个工具或其文本的一行——因此同一行的 delta 可以拆给不同的原因。
-- `node site/scripts/audit-corpus.js` 在语料中寻找典型形态（只在一条轴上、三个版本内又恢复原状的变化；同一变化在两条轴上相差一个版本到达），报告没有条目解释的那些；它还会用样本核对每个条目的范围，并核对编号与 `findings.md` 是否对应。`--strict` 把结果作为退出码（CI 门禁）。
+- `node site/scripts/audit-corpus.js` 在语料中寻找典型形态（只在一条轴上、三个版本内又恢复原状的变化；同一变化在两条轴上相差一个版本到达），报告既没有条目、也没有该版本自身归因能解释的那些；它还会用样本核对每个条目的范围，并核对编号与 `findings.md` 是否对应。`--strict` 把结果作为退出码（CI 门禁）。
+
+## `attribution.json` —— 某个版本的 delta 由什么构成，采集时即判定
+由 `capture/cycle.sh`（自 2.1.322 起）写在该版本的样本旁。在与上一版相比有变化的每条轴上，同一时段再采两份——**对照**（上一个构建）与**重采**（这个构建再采一次）——并对每个行级的变更项分类。
+
+```jsonc
+{ "schema_version": 1, "version": "2.1.322", "axes": { "canonical": {
+  "sample": "canonical", "prev": "2.1.321", "prev_sample": "canonical",
+  "control": true, "repeat": true,
+  "offset_s": { "control": 412, "repeat": 455 },   // 距周期开始的秒数——表达"同一时段"，不含时钟时间
+  "control_drift": 3, "repeat_drift": 0,           // 对照 / 重采与库中样本相差的条目数
+  "counts": { "version": 15, "server": 3, "unstable": 0, "unverified": 0 },
+  "items": [ { "h": "…", "k": "sys", "c": "added", "v": "server", "t": "system: …" } ]   // 只列非版本变化的条目
+} } }
+```
+- *version*——对照仍是旧状态；*server*——对照已经是新状态，变化来自日期而非构建；*unstable*——重采与新样本不一致；*unverified*——两份采集缺了一份，或对照处于第三种状态。
+- 这些结论只对以 `prev` 为起点的那一步成立。中间补采进一个版本之后，读取方会忽略该轴，直到周期重做归因。
+- `controls/<axis>.json` / `repeats/<axis>.json` 在对照或重采能说明问题时保存该样本（已脱敏），否则不保留。
+- 站点把 server / unstable 的条目变成该行上的自动标注；`annotations.json` 用于需要命名并写进 findings 的情况。
 
 ## PII 字段
 语料里的 PII（`metadata.user_id`、`# userEmail` 块、本机路径、会话头、捕获日期、TLS 指纹）已由 `../sanitize/sanitize.js` 占位脱敏处理：`<user_id>(159 chars)`、`<email>`、`<ja3#N>`。具体规则见 [../sanitize/README.zh-CN.md](../sanitize/README.zh-CN.md)。
