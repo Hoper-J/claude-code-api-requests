@@ -14,4 +14,5 @@ This repo is a cross-version archive site for the Claude Code CLI's default API 
 
 - Sanitize. `node sanitize/sanitize.js --check` must report 0 leaks — the pre-commit hook runs it automatically when corpus data is staged (on a fresh clone, enable it once with `git config core.hooksPath .githooks`).
 - If you touched `site/`: `node site/scripts/build-data.js corpus` has a built-in PII gate and exits non-zero on failure.
+- If you added samples or touched `corpus/annotations.json` / `corpus/findings.md`: `node site/scripts/audit-corpus.js --strict` must pass — a difference it reports is either a real version change (acknowledge it with a `version` entry) or needs an annotation plus a findings row.
 - If you touched changelog translations (`site/i18n/`): verify with `node site/scripts/build-changelog-zh.js --check <file>`, then merge with `--apply` (workflow in [site/i18n/README.md](site/i18n/README.md)).

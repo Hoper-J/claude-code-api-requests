@@ -1,0 +1,75 @@
+/* Lineage — corpus access shared by the build and audit tools.
+
+   FAMILIES is the single table of model-family axes: per family, the pinned variants that
+   represent it (newest generation first) and the pattern that says "the default request
+   itself belongs to this family". Adding a generation = one entry at the head of `variants`.
+
+   axisChains(corpusDir) resolves, for the default axis ("canonical") and each family axis,
+   the sample that stands for the axis at every version — the same resolution the site's
+   timeline uses — and attaches each sample's fine-grained items (see ./items.js). */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const { itemsOf } = require("./items.js");
+
+const FAMILIES = {
+  sonnet: { variants: ["claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-5"], canonical: /^claude-sonnet/ },
+  haiku:  { variants: ["claude-haiku-5-5", "claude-haiku-4-5"], canonical: /^claude-haiku/ },
+  fable:  { variants: ["claude-fable-5-2", "claude-fable-5-1", "claude-fable-5-1m"], canonical: /^claude-fable/ },
+};
+const AXES = ["canonical", ...Object.keys(FAMILIES)];
+
+const skey = (v) => v.split(".").map(Number);
+const cmpV = (a, b) => { const x = skey(a), y = skey(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+const shortM = (m) => String(m || "").replace(/^claude-/, "").replace(/-\d{8}$/, "");
+
+function betasOf(headers) {
+  const h = headers || {};
+  const k = Object.keys(h).find((x) => x.toLowerCase() === "anthropic-beta");
+  let b = k ? h[k] : "";
+  if (Array.isArray(b)) b = b.join(",");
+  return String(b || "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+/* One sample file -> { body, betas, items, model }. `clean` sanitizes strings (identity for
+   a sanitized corpus). */
+function readSample(file, clean) {
+  const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  const req = raw.request || {};
+  let body = req.body;
+  if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+  body = body || {};
+  const betas = betasOf(req.headers);
+  return { body, betas, model: body.model, items: itemsOf(body, betas, clean), http: (raw.response && raw.response.status) || null };
+}
+const readJSON = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return {}; } };
+
+function axisChains(corpusDir, opts) {
+  const o = opts || {};
+  const manifest = readJSON(path.join(corpusDir, "manifest.json"));
+  const failed = new Set((manifest.failed || []).map((f) => f.version));
+  const aux = new Set((manifest.auxiliary_captures || []).map((a) => a.version));
+  const versions = [...new Set(manifest.versions || [])].filter((v) => !failed.has(v) && !aux.has(v)).sort(cmpV);
+  const chains = {}; for (const a of AXES) chains[a] = [];
+  for (const v of versions) {
+    const dir = path.join(corpusDir, "versions", v);
+    const full = path.join(dir, "full.json");
+    if (!fs.existsSync(full)) continue;
+    const status = readJSON(path.join(dir, "status.json"));
+    const canon = Object.assign(readSample(full, o.clean), { version: v, sample: "canonical", file: full, captured_at: status.captured_at || null, group: status.capture_group || null });
+    chains.canonical.push(canon);
+    const vdir = path.join(dir, "variants");
+    const have = fs.existsSync(vdir) ? new Set(fs.readdirSync(vdir).filter((n) => n.endsWith(".json") && !n.endsWith(".status.json")).map((n) => n.replace(/\.json$/, ""))) : new Set();
+    for (const [fam, def] of Object.entries(FAMILIES)) {
+      const vid = def.variants.find((id) => have.has(id));
+      if (vid) {
+        const f = path.join(vdir, vid + ".json");
+        const vs = readJSON(path.join(vdir, vid + ".status.json"));
+        chains[fam].push(Object.assign(readSample(f, o.clean), { version: v, sample: vid, file: f, captured_at: vs.captured_at || status.captured_at || null, group: vs.capture_group || null }));
+      } else if (def.canonical.test(canon.model || "")) chains[fam].push(canon);
+    }
+  }
+  return { versions, chains };
+}
+
+module.exports = { FAMILIES, AXES, cmpV, shortM, betasOf, readSample, readJSON, axisChains };

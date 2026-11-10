@@ -82,6 +82,25 @@ versions/2.1.170/
 - the variant status has `base_version` / `pinned_model` / `is_default:false` / **`model_axis_diff`** (a pre-computed "swapping the model only touches these few places" list — the UI uses it to **highlight model differences and gray out timing noise**, so don't use the raw diff);
 - purpose: a "model toggle" on the version page (default ⇄ variant), showing the **model-axis diff**, orthogonal to the timeline's **version-axis diff**.
 
+## `annotations.json` — deltas that are not version changes
+A version timeline shows every difference between two adjacent samples as that version's change. Some are not: the server rolls features out by flag, a few request fields vary from one capture of a build to the next, and the capture account's own state reaches the injected context. `annotations.json` is the machine-readable list of those cases — the site reads it to mark the affected rows, and the last column of the non-version table in `findings.md` names the entry each row describes.
+
+```jsonc
+{ "schema_version": 1, "annotations": [ {
+  "id": "tool-provenance-beta",             // stable slug, named in findings.md
+  "verdict": "unstable",                    // server | unstable | account | capture | caveat | unverified | version
+  "title": { "en": "…", "zh": "…" },        // one line, shown on the site
+  "scope": [ { "axes": ["canonical"], "versions": ["2.1.318", "2.1.319"] },   // every listed row must carry a matching change
+             { "axes": ["sonnet"], "from": "2.1.21", "to": "2.1.78" } ],      // at least one row in the range must
+  "match": [ { "beta": "tool-provenance-2026-10-26" } ],                      // any-of; see site/scripts/lib/items.js
+  "claims": ["sys"]                         // optional: on a row it hits, the entry also accounts for every change of these kinds
+} ] }
+```
+- **axes** are the timeline axes: `canonical` (the default request) and the model-family lenses `sonnet` / `haiku` / `fable`.
+- **verdict**: `server` — a server-side rollout or flag (the same build sends it, or stops sending it, on another day); `unstable` — differs between captures of one build taken close together; `account` — state of the capture account; `capture` — a property of that capture, not of the version; `caveat` — a real boundary that needs a note; `unverified` — has the shape of one of the above, not re-captured yet; `version` — acknowledges a real client change that only looks like one of the above (not shown on the site); what it matches on a row belongs to no other entry.
+- **match** works on line-level items — a beta, a body parameter, one line of the system prompt (`sys`) or of the injected context (`ctx`), a tool or one line of its text — so one row's delta can be split between causes.
+- `node site/scripts/audit-corpus.js` looks for the tell-tale shapes in the corpus (a change that reverts within three versions on one axis only; the same change arriving on two axes one version apart) and reports the ones no entry explains; it also checks every entry's scope against the samples and the ids against `findings.md`. `--strict` makes that the exit code (the CI gate).
+
 ## PII fields
 The PII in the corpus (`metadata.user_id`, the `# userEmail` block, local paths, session headers, capture date, TLS fingerprints) is placeholder-masked by `../sanitize/sanitize.js`: `<user_id>(159 chars)`, `<email>`, `<ja3#N>`. For the exact rules see [../sanitize/README.md](../sanitize/README.md).
 

@@ -216,7 +216,11 @@ corpus versions only), `changelog-zh.js` (generated from `../i18n/changelog-zh.m
 Site views:
 - **Timeline** — main ok versions only (auxiliary + no-capture folded), each row a
   structured "what changed"; hidden ranges show a "N versions not captured" gap marker;
-  chips/items are click-through to the matching Compare section.
+  chips/items are click-through to the matching Compare section. A row whose changes
+  `corpus/annotations.json` accounts for — server-side rollouts, per-capture toggles, account
+  state, capture artifacts — carries a note badge ("not a version change" when that is all of
+  it, with the summary dimmed; "partly not the version"; "note"); the Explorer's what-changed
+  box and Compare (for adjacent versions) list the notes with their verdicts.
 - **Explorer** — six tabs grouped **Request** (System prompt · Messages · Tools · Params),
   **Response**, and **Changelog** — the version's official release notes, quoted verbatim
   from `anthropics/claude-code` CHANGELOG.md. The English bullets are the object of study

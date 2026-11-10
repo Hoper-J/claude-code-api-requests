@@ -10,9 +10,10 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PORT="${PORT:-4173}"
 
-# data.js (and the /data JSON API) are build output — refresh when missing or
-# older than the corpus manifest. One build-data run writes both.
-if [ ! -f "$HERE/site/public/data.js" ] || [ "$HERE/corpus/manifest.json" -nt "$HERE/site/public/data.js" ]; then
+# data.js (and the /data JSON API) are build output — refresh when missing or older than
+# the corpus manifest or its annotations. One build-data run writes both.
+if [ ! -f "$HERE/site/public/data.js" ] || [ "$HERE/corpus/manifest.json" -nt "$HERE/site/public/data.js" ] \
+   || [ "$HERE/corpus/annotations.json" -nt "$HERE/site/public/data.js" ]; then
   echo "[serve] corpus is newer than site data — rebuilding…"
   node "$HERE/site/scripts/build-data.js" "$HERE/corpus" --emit-json "$HERE/site/public/data"
 fi

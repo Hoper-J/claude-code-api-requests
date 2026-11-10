@@ -16,6 +16,8 @@ jobs:
       - name: sanitize --check
         run: node sanitize/sanitize.js --check
       # Gate 2: the site data pipeline builds clean (its own PII gate exits 1 on a hit)
+      - name: audit corpus (annotations vs samples)
+        run: node site/scripts/audit-corpus.js --strict
       - name: build site data
         run: node site/scripts/build-data.js corpus --emit-json site/public/data
       # Gate 3: changelog artifacts build clean from the committed snapshot + zh map

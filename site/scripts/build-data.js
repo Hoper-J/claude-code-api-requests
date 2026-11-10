@@ -32,7 +32,11 @@
                   field, nothing today), system block count.
    5. VARIANTS  — pinned-model captures attach under VERSIONS[v].variants with
                   the curated model_axis_diff from their status.json.
-   6. PII GATE  — after serialization, scan for raw home paths / emails /
+   6. NOTES     — corpus/annotations.json marks the deltas that are not version
+                  changes (server-side rollouts, per-capture toggles, account state,
+                  capture artifacts). Each row whose line-level diff an annotation
+                  matches carries the annotation ids; NOTES holds their verdict + title.
+   7. PII GATE  — after serialization, scan for raw home paths / emails /
                   sk-ant tokens; exit(1) loudly if anything survived.
 
    The UI is fully data-driven: regenerate data.js and every view (timeline,
@@ -41,6 +45,9 @@
 
 const fs = require("fs");
 const path = require("path");
+const { FAMILIES } = require("./lib/corpus.js");
+const { itemsOf, diffItems, kindOf, toolOf } = require("./lib/items.js");
+const { loadAnnotations, notesFor, NON_VERSION } = require("./lib/annotations.js");
 
 const args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
@@ -282,6 +289,7 @@ function parseCapture(j, regime) {
     reply: rep.reply, stop_reason: rep.stop_reason,
     response_model: parseRespModel(j.response),
     _toolNames: toolNames, _injectedBody: injectedBodyOf(msgs),
+    _items: itemsOf(body, betas, sanitize),
   };
 }
 
@@ -397,11 +405,37 @@ function computeDelta(prevMain, cur) {
     if (prevMain.model !== cur.model) d.model_changed = { from: prevMain.model, to: cur.model };
     return d;
 }
-const deltas = {};
+/* ---------- notes: annotations matched against each row's line-level diff ---------- */
+const annotations = loadAnnotations(corpusDir);
+const usedNotes = new Set();
+// the part of a row's delta an item belongs to: sys, ctx, tool:<name>, beta:<name>, param:<key>
+const partOf = id => { const k = kindOf(id); return k === "sys" || k === "ctx" ? k : k === "tl" ? "tool:" + toolOf(id) : id; };
+// Notes on the step from prev to (version, cur) along an axis -> null, or
+//   ids    the notes to show; a "version" entry acknowledges a real change and is not one of them
+//   all    every changed item is accounted for by a non-version note
+//   on     { id: [part…] }  what each note is about
+//   whole  [part…]          the parts that non-version notes account for completely
+function rowNotes(axis, version, prev, cur) {
+  if (!prev || !cur) return null;
+  const diff = diffItems(prev._items, cur._items);
+  if (!diff.length) return null;
+  const shown = notesFor(annotations, axis, version, diff).notes.filter(x => x.verdict !== "version");
+  if (!shown.length) return null;
+  shown.forEach(x => usedNotes.add(x.id));
+  const nonVersion = new Set(shown.filter(x => NON_VERSION.has(x.verdict)).flatMap(x => [...x.on]));
+  const open = new Set(diff.filter(it => !nonVersion.has(it.id)).map(it => partOf(it.id)));   // parts with a change left over
+  const parts = ids => [...new Set([...ids].map(partOf))];
+  return { ids: shown.map(x => x.id), all: open.size === 0 && shown.every(x => NON_VERSION.has(x.verdict)),
+    on: Object.fromEntries(shown.map(x => [x.id, parts(x.on)])), whole: parts(diff.map(it => it.id)).filter(p => !open.has(p)) };
+}
+const attachNotes = (row, nr) => { if (!nr) return; row.notes = nr.ids; row.notes_on = nr.on; if (nr.whole.length) row.notes_whole = nr.whole; if (nr.all) row.notes_all = true; };
+
+const deltas = {}, canonNotes = {};
 let prevMain = null;
 for (const v of versions) {
   const cur = parsed[v]; if (!cur) continue;
   deltas[v] = prevMain ? computeDelta(prevMain, cur) : null;
+  if (prevMain && !cur.aux) canonNotes[v] = rowNotes("canonical", v, prevMain, cur);
   if (!cur.aux) prevMain = cur;
 }
 
@@ -411,18 +445,15 @@ const INDEX = [...versions].sort((a, b) => cmpV(b, a)).map(v => {
   if (!rec) return { version: v, result: "fail" };
   const row = { version: v, result: "ok", model: rec.model, tools_count: rec.tools_count, system_chars: rec.system_chars, aux: rec.aux, delta: deltas[v] };
   if (rec.variants) row.variants = rec.variants.map(x => x.id);
+  attachNotes(row, canonNotes[v]);
   return row;
 });
 /* ---------- model-family lenses (timeline axes) ---------- */
 // Per family, resolve the sample that represents it at each version — the
 // newest-generation pinned variant present, else the canonical request when
 // the default model itself belongs to the family — and chain deltas along the
-// axis. Adding a future generation = one entry at the head of `variants`.
-const FAMILIES = {
-  sonnet: { variants: ["claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-5"], canonical: /^claude-sonnet/ },
-  haiku:  { variants: ["claude-haiku-5-5", "claude-haiku-4-5"], canonical: /^claude-haiku/ },
-  fable:  { variants: ["claude-fable-5-2", "claude-fable-5-1", "claude-fable-5-1m"], canonical: /^claude-fable/ },
-};
+// axis. The family table lives in ./lib/corpus.js (shared with the audit tools);
+// adding a future generation = one entry at the head of its `variants`.
 const shortM = m => String(m || "").replace(/^claude-/, "").replace(/-\d{8}$/, "");
 const LENSES = {};
 for (const [fam, def] of Object.entries(FAMILIES)) {
@@ -448,6 +479,7 @@ for (const [fam, def] of Object.entries(FAMILIES)) {
       }
       if (shortM(prevDet.model) !== shortM(det.model)) row.handover = { from: shortM(prevDet.model), to: shortM(det.model) };
       row.delta = d;
+      attachNotes(row, rowNotes(fam, v, prevDet, det));
     } else row.delta = null;
     chain.push(row);
     prevDet = det; prevSample = sample;
@@ -456,12 +488,14 @@ for (const [fam, def] of Object.entries(FAMILIES)) {
   LENSES[fam] = chain;
 }
 
-for (const v of versions) { const r = parsed[v]; if (r) { delete r._toolNames; delete r._injectedBody; delete r._system_sections; (r.variants || []).forEach(x => { delete x.detail._toolNames; delete x.detail._injectedBody; delete x.detail._system_sections; }); } }
+for (const v of versions) { const r = parsed[v]; if (r) { delete r._toolNames; delete r._injectedBody; delete r._system_sections; delete r._items; (r.variants || []).forEach(x => { delete x.detail._toolNames; delete x.detail._injectedBody; delete x.detail._system_sections; delete x.detail._items; }); } }
 const mains = versions.filter(v => parsed[v] && !parsed[v].aux).length;
 const COUNTS = { total: versions.length, ok: mains, aux: AUX.size, fail: failSet.size };
 
 /* ---------- serialize + PII gate ---------- */
-const out = { COUNTS, BLOCKS, TOOLDEFS, MESSAGES, VERSIONS, INDEX, LENSES };
+const NOTES = {};
+for (const a of annotations) if (usedNotes.has(a.id)) NOTES[a.id] = { verdict: a.verdict, title: a.title };
+const out = { COUNTS, BLOCKS, TOOLDEFS, MESSAGES, VERSIONS, INDEX, LENSES, NOTES };
 const json = JSON.stringify(out);
 const leaks = [];
 for (const [name, re] of [

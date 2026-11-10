@@ -173,6 +173,49 @@ function latestChangedPair(){
   const from = ok[1] ? ok[1].version : to;
   return { from, to };
 }
+/* ---------- Notes (DATA.NOTES) ----------
+   A row carries the ids of the annotations that match its line-level diff: changes that
+   are not what a version timeline makes them look like — server-side rollouts, fields
+   that vary from one capture to the next, account state, capture artifacts.
+   noteKind: "all" (every change on the row is one of those) · "some" · "note" (caveats
+   and unverified observations only). */
+const NOTE_NON_VERSION = { server:1, unstable:1, account:1, capture:1 };
+const noteOf = (id) => (DATA.NOTES || {})[id] || null;
+function noteKind(row){
+  const ids = (row && row.notes) || [];
+  if (!ids.length) return null;
+  if (row.notes_all) return "all";
+  return ids.some(id => { const n = noteOf(id); return n && NOTE_NON_VERSION[n.verdict]; }) ? "some" : "note";
+}
+const noteTitle = (id, t) => { const n = noteOf(id); return n ? (n.title[t.notes.lang] || n.title.en) : id; };
+/* Row of the adjacent pair (from → to) on whichever axis `to` sits on, or null when
+   the two sides are not neighbours — notes describe one step along an axis. */
+function pairRow(from, to){
+  const [tv, tc] = String(to).split("@");
+  if (!tc) return prevOf(tv) === from ? (DATA.INDEX.find(r => r.version === tv) || null) : null;
+  const ax = axisContext(tv, tc);
+  return ax && ax.prev && ax.tok(ax.prev) === from ? ax.row : null;
+}
+function DeltaNotes({ row, t, style }) {
+  const ids = (row && row.notes) || [];
+  const kind = noteKind(row);
+  if (!kind) return null;
+  return (
+    <div style={{ display:"grid", gap:8, ...(style || {}) }}>
+      <span style={{ fontFamily:"var(--font-ui)", fontSize:"var(--t-sm)", fontWeight:"var(--w-semibold)", color:"var(--text-muted)" }}>{t.notes.heading[kind]}</span>
+      <ul style={{ listStyle:"none", margin:0, padding:0, display:"grid", gap:6 }}>
+        {ids.map(id => { const n = noteOf(id); if (!n) return null; return (
+          <li key={id} style={{ display:"grid", gridTemplateColumns:"max-content 1fr", gap:10, alignItems:"baseline" }}>
+            <Tag style={{ fontSize:"var(--t-caption)" }}>{t.notes.verdict[n.verdict] || n.verdict}</Tag>
+            <span style={{ fontFamily:"var(--font-ui)", fontSize:"var(--t-sm)", lineHeight:1.5, color:"var(--text-body)" }}>{inlineCode(noteTitle(id, t))}</span>
+          </li>); })}
+      </ul>
+      <a href={t.notes.href} target="_blank" rel="noopener noreferrer"
+        style={{ justifySelf:"start", fontFamily:"var(--font-ui)", fontSize:"var(--t-caption)", color:"var(--text-faint)" }}>{t.notes.more}</a>
+    </div>
+  );
+}
+
 /* ---------- Timeline ---------- */
 function TimelineView({ t, go, lens }) {
   const lensChain = lens ? ((DATA.LENSES || {})[lens] || []) : null;
@@ -188,7 +231,7 @@ function TimelineView({ t, go, lens }) {
         if (lr.handover && dispDelta && dispDelta.model_changed) { dispDelta = { ...dispDelta }; delete dispDelta.model_changed; }
         return {
         row: { ...(idxByV.get(lr.version) || { version: lr.version, result: "ok" }),
-          model: lr.model, tools_count: lr.tools_count, delta: dispDelta,
+          model: lr.model, tools_count: lr.tools_count, delta: dispDelta, notes: lr.notes, notes_all: lr.notes_all,
           lensInfo: { lens, sample: lr.sample, sourceSwitch: !!lr.sourceSwitch, handover: lr.handover || null } },
         gap: 0, gapFrom: null, gapTo: null }; })
     : shown.map((row,i)=>{
@@ -310,7 +353,14 @@ function TimelineRow({ row, t, go, last }) {
             : <span style={{ display:"inline-flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                 {li && li.handover && <span title={t.lens.handoverTitle}><Badge tone="accent" mono>{li.handover.from} → {li.handover.to}</Badge></span>}
                 {li && li.sourceSwitch && <span title={t.lens.pinnedTitle}><Badge tone="neutral">{t.lens.pinned}</Badge></span>}
-                <DeltaSummary delta={row.delta} labels={t.delta} />
+                <span style={{ opacity: noteKind(row) === "all" ? 0.5 : 1 }}><DeltaSummary delta={row.delta} labels={t.delta} /></span>
+                {noteKind(row) && (
+                  <button onClick={()=>go(rowTarget)}
+                    title={[t.notes.tip[noteKind(row)], ...row.notes.map(id => "• " + noteTitle(id, t))].join("\n")}
+                    style={{ pointerEvents:"auto", cursor:"pointer", display:"inline-flex", border:"none", background:"none", padding:0 }}>
+                    <Badge tone={noteKind(row) === "all" ? "accent" : "neutral"}>{t.notes.badge[noteKind(row)]}</Badge>
+                  </button>
+                )}
               </span>}
         </span>
         <span style={{ display:"flex", alignItems:"center", gap:12, justifySelf:"end" }}>
@@ -549,6 +599,7 @@ function ExplorerView({ t, locale, version, capture, go, backRoute, homeLens }) 
         <div style={{ margin:"22px 0 8px", padding:"16px 18px", border:"1px solid var(--line-hairline)", borderRadius:"var(--radius-3)", background:"var(--surface-tint)" }}>
           <Eyebrow style={{ marginBottom:12 }}>{t.whatChanged}</Eyebrow>
           <WhatChanged delta={idx.delta} t={t} version={version} go={go} />
+          <DeltaNotes row={idx} t={t} style={{ marginTop:14, paddingTop:12, borderTop:"1px solid var(--line-hairline)" }} />
         </div>
       )}
       {/* Viewing a family's axis sample: what changed ALONG THE AXIS — the model
@@ -565,6 +616,7 @@ function ExplorerView({ t, locale, version, capture, go, backRoute, homeLens }) 
                 ? `${axis.prev.version} ⎇ ${shortModel(axis.prev.model)}`
                 : axis.prev.version,
               to: axis.tok(axis.row), toLabel: `${version} ⎇ ${shortModel(axis.row.model)}` } : null} />
+        <DeltaNotes row={axis.row} t={t} style={{ marginTop:14, paddingTop:12, borderTop:"1px solid var(--line-hairline)" }} />
         </div>
       )}
 
@@ -1321,6 +1373,11 @@ function CompareView({ t, locale, from, to, go, focus }) {
         </div>
       )}
 
+      {valid && pairRow(from, to) && noteKind(pairRow(from, to)) && (
+        <div style={{ marginTop:12, padding:"12px 14px", border:"1px solid var(--line-hairline)", borderRadius:"var(--radius-3)", background:"var(--surface-tint)", maxWidth:"var(--measure-prose)" }}>
+          <DeltaNotes row={pairRow(from, to)} t={t} />
+        </div>
+      )}
       {!valid ? (
         <EmptyNote>{t.cantCompare}</EmptyNote>
       ) : (

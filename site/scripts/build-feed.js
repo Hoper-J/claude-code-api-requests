@@ -58,6 +58,8 @@ const STR = {
     subtitle: "New Claude Code CLI versions as they land in the corpus — the request delta plus the official changelog.",
     captured: "captured", tools: "tools", variants: "variants",
     reqChanges: "Request changes", noChanges: "No request changes.",
+    notesAll: "None of these are version changes", notesSome: "Not all of these are version changes", notesNote: "Notes", titleNotVersion: " (not version changes)",
+    verdict: { server: "server-side", unstable: "varies per capture", account: "account state", capture: "capture artifact", caveat: "caveat", unverified: "unverified" },
     axis: (m) => `${m} axis`, changelog: "Changelog",
     noChangelog: "Changelog: not yet published upstream.",
     viewRequest: "View request", diffVs: (p) => `Diff vs ${p}`, timeline: "Timeline",
@@ -89,6 +91,8 @@ const STR = {
     subtitle: "新版本入库即更新——请求变化加官方 changelog。",
     captured: "采集于", tools: "个工具", variants: "变体",
     reqChanges: "请求变化", noChanges: "请求无变化。",
+    notesAll: "以上都不是版本变化", notesSome: "以上不全是版本变化", notesNote: "附注", titleNotVersion: "（非版本变化）",
+    verdict: { server: "服务端", unstable: "逐次采集不定", account: "账号状态", capture: "采集产物", caveat: "附注", unverified: "未定性" },
     axis: (m) => `${m} 轴`, changelog: "Changelog",
     noChangelog: "Changelog：上游尚未发布。",
     viewRequest: "查看请求", diffVs: (p) => `对比 ${p}`, timeline: "时间线",
@@ -170,8 +174,42 @@ function axisExtras(axisDelta, canonDelta) {
   return extra;
 }
 
+/* The parts of the request a delta talks about, named as build-data names them in a row's
+   notes_on / notes_whole: sys, ctx, tool:<name>, beta:<name>, param:<key>. */
+const FIELD_PART = {
+  model_changed: "param:model", max_tokens_changed: "param:max_tokens", effort_changed: "param:output_config",
+  thinking_changed: "param:thinking", fallbacks_changed: "param:fallbacks", temperature_changed: "param:temperature",
+  stream_changed: "param:stream", context_management_changed: "param:context_management", diagnostics_changed: "param:diagnostics",
+};
+function partsOf(delta) {
+  const out = new Set();
+  for (const [k, v] of Object.entries(delta || {})) {
+    if (k.startsWith("tools_")) v.forEach((x) => out.add("tool:" + x));
+    else if (k.startsWith("betas_")) v.forEach((x) => out.add("beta:" + x));
+    else if (k.startsWith("body_keys_")) v.forEach((x) => out.add("param:" + x));
+    else if (k.startsWith("system_")) out.add("sys");
+    else if (k.startsWith("reminder") || k === "context_body_changed") out.add("ctx");
+    else out.add(FIELD_PART[k] || k);
+  }
+  return out;
+}
+
 /* ---- collect entries (INDEX is newest-first) ---- */
 const rows = DATA.INDEX.filter((r) => r.result === "ok" && vcmp(r.version, FEED_EPOCH) > 0).slice(0, CAP);
+
+/* Annotations (DATA.NOTES, see corpus/annotations.json): the changes on a row that are not
+   version changes. `printed` narrows them to the parts of the delta that are actually printed —
+   an axis line shows only what the default request did not change too.
+   -> { head, items: ["verdict — title", …] } or null. */
+const NON_VERSION = { server: 1, unstable: 1, account: 1, capture: 1 };
+function rowNotes(row, lang, printed) {
+  const S = STR[lang], N = DATA.NOTES || {};
+  const ids = (row.notes || []).filter((id) => N[id] && (!printed || row.notes_on[id].some((p) => printed.has(p))));
+  if (!ids.length) return null;
+  const all = printed ? [...printed].every((p) => (row.notes_whole || []).includes(p)) : row.notes_all;
+  const head = all ? S.notesAll : ids.some((id) => NON_VERSION[N[id].verdict]) ? S.notesSome : S.notesNote;
+  return { head, items: ids.map((id) => `${S.verdict[N[id].verdict] || N[id].verdict} — ${N[id].title[lang] || N[id].title.en}`) };
+}
 
 function buildEntry(row, lang) {
   const S = STR[lang];
@@ -182,15 +220,17 @@ function buildEntry(row, lang) {
   const prev = DATA.INDEX[idx + 1] ? DATA.INDEX[idx + 1].version : null;
   const url = `${SITE}/#/${lang}/v/${v}`;
   const phrases = deltaPhrases(row.delta, S);
-  const title = `${v} — ${phrases.length ? (phrases.length > 2 ? phrases.slice(0, 2).join(S.join) + " …" : phrases.join(S.join)) : S.noChanges.replace(/[.。]$/, "")}`;
+  const notes = rowNotes(row, lang);
+  const title = `${v} — ${phrases.length ? (phrases.length > 2 ? phrases.slice(0, 2).join(S.join) + " …" : phrases.join(S.join)) : S.noChanges.replace(/[.。]$/, "")}${row.notes_all ? S.titleNotVersion : ""}`;
 
   /* axis-unique deltas */
   const axisLines = [];
   for (const fam of Object.keys(DATA.LENSES || {})) {
     const ax = (DATA.LENSES[fam] || []).find((r) => r.version === v && r.sample && r.sample !== "canonical");
     if (!ax || ax.handover) continue;
-    const extras = deltaPhrases(axisExtras(ax.delta, row.delta), S);
-    if (extras.length) axisLines.push(`${S.axis(displayModel(ax.sample))}${S.colon}${extras.join(S.join)}`);
+    const extra = axisExtras(ax.delta, row.delta), extras = deltaPhrases(extra, S);
+    const axNotes = rowNotes(ax, lang, partsOf(extra));
+    if (extras.length) axisLines.push(`${S.axis(displayModel(ax.sample))}${S.colon}${extras.join(S.join)}${axNotes ? ` [${axNotes.head}${S.colon}${axNotes.items.join(S.join)}]` : ""}`);
   }
 
   /* changelog bullets (zh falls back to the English original per bullet) */
@@ -205,6 +245,7 @@ function buildEntry(row, lang) {
   html.push(`<p>${esc(metaBits.join(" · "))}</p>`);
   if (phrases.length) html.push(`<p><strong>${esc(S.reqChanges)}${esc(S.colon.trim())}</strong></p><ul>${phrases.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`);
   else html.push(`<p>${esc(S.noChanges)}</p>`);
+  if (notes) html.push(`<p><strong>${esc(notes.head)}${esc(S.colon.trim())}</strong></p><ul>${notes.items.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`);
   for (const line of axisLines) html.push(`<p>${esc(line)}</p>`);
   if (bullets) html.push(`<p><strong>${esc(S.changelog)}${esc(S.colon.trim())}</strong></p><ul>${bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>`);
   else html.push(`<p>${esc(S.noChangelog)}</p>`);
