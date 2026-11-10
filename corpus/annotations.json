@@ -1361,6 +1361,32 @@
    ]
   },
   {
+   "id": "privacy-paragraph",
+   "verdict": "server",
+   "title": {
+    "en": "The privacy paragraph and the reworded email reminder: a server flag over a 2.1.321 client floor",
+    "zh": "隐私段落与改写的邮箱提醒：2.1.321 客户端下限之上的服务端开关"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.322"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "sys": "You must treat information you learn about the user and their project as private"
+    },
+    {
+     "ctx": "The user's email address is"
+    }
+   ]
+  },
+  {
    "id": "privacy-paragraph-floor",
    "verdict": "caveat",
    "title": {
@@ -1385,6 +1411,45 @@
     {
      "ctx": "The user's email address is"
     }
+   ]
+  },
+  {
+   "id": "default-sample-2.1.322",
+   "verdict": "capture",
+   "title": {
+    "en": "The 2.1.322 default sample lacks what its neighbours and its own re-capture carry — the `thread` key with its two betas, `eager_input_streaming` on the tools, the plugin-authoring entry: a capture taken before the server-side flags applied",
+    "zh": "2.1.322 的默认样本缺少前后版本以及它自己的重采都带有的内容——`thread` 字段及其两个 beta、工具上的 `eager_input_streaming`、plugin-authoring 条目：这是一次在服务端开关生效之前完成的采集"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.322"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "param": "thread"
+    },
+    {
+     "beta": "message-threads-2026-08-12"
+    },
+    {
+     "beta": "inline-tools-2026-09-15"
+    },
+    {
+     "ctx": "- plugin-authoring:"
+    },
+    {
+     "tool": "Bash",
+     "structure": true
+    }
+   ],
+   "claims": [
+    "tool"
    ]
   }
  ]
