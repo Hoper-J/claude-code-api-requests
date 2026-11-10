@@ -1,0 +1,153 @@
+{
+ "schema_version": 1,
+ "version": "2.1.322",
+ "axes": {
+  "canonical": {
+   "sample": "canonical",
+   "prev": "2.1.321",
+   "prev_sample": "canonical",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 172,
+    "repeat": 209
+   },
+   "control_drift": 3,
+   "repeat_drift": 15,
+   "counts": {
+    "version": 0,
+    "server": 3,
+    "unstable": 15,
+    "unverified": 0
+   },
+   "items": [
+    {
+     "h": "34ac4e92d1",
+     "k": "sys",
+     "c": "added",
+     "v": "server",
+     "t": "system: You must treat information you learn about the user and their project as private. Never include the user's na…"
+    },
+    {
+     "h": "6bc341390f",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: The user's email address is <email>. Use this email address only to identify the user, such as for authorship…"
+    },
+    {
+     "h": "3dda72fcae",
+     "k": "tool",
+     "c": "changed",
+     "v": "unstable",
+     "t": "tool Agent"
+    },
+    {
+     "h": "39ce1e76bf",
+     "k": "tool",
+     "c": "changed",
+     "v": "unstable",
+     "t": "tool Bash"
+    },
+    {
+     "h": "680108b94f",
+     "k": "tool",
+     "c": "changed",
+     "v": "unstable",
+     "t": "tool Edit"
+    },
+    {
+     "h": "6b69b90c92",
+     "k": "tool",
+     "c": "changed",
+     "v": "unstable",
+     "t": "tool ListAgents"
+    },
+    {
+     "h": "688dbcfa2a",
+     "k": "tool",
+     "c": "changed",
+     "v": "unstable",
+     "t": "tool Read"
+    },
+    {
+     "h": "8e3b1495d3",
+     "k": "tool",
+     "c": "changed",
+     "v": "unstable",
+     "t": "tool ReportFindings"
+    },
+    {
+     "h": "7f0c11a8aa",
+     "k": "tool",
+     "c": "changed",
+     "v": "unstable",
+     "t": "tool ScheduleWakeup"
+    },
+    {
+     "h": "2e05862db0",
+     "k": "tool",
+     "c": "changed",
+     "v": "unstable",
+     "t": "tool Skill"
+    },
+    {
+     "h": "767eeba39e",
+     "k": "tool",
+     "c": "changed",
+     "v": "unstable",
+     "t": "tool ToolSearch"
+    },
+    {
+     "h": "98ba333c29",
+     "k": "tool",
+     "c": "changed",
+     "v": "unstable",
+     "t": "tool Workflow"
+    },
+    {
+     "h": "ab0bb052ae",
+     "k": "tool",
+     "c": "changed",
+     "v": "unstable",
+     "t": "tool Write"
+    },
+    {
+     "h": "5e98b6153d",
+     "k": "beta",
+     "c": "removed",
+     "v": "unstable",
+     "t": "beta inline-tools-2026-09-15"
+    },
+    {
+     "h": "f4dc8e09db",
+     "k": "beta",
+     "c": "removed",
+     "v": "unstable",
+     "t": "beta message-threads-2026-08-12"
+    },
+    {
+     "h": "caa2e3e177",
+     "k": "param",
+     "c": "removed",
+     "v": "unstable",
+     "t": "param thread"
+    },
+    {
+     "h": "c1a402fdbf",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: The user's email address is <email>. Use it only to identify the user, such as for authorship, attribution, o…"
+    },
+    {
+     "h": "08fd8e1098",
+     "k": "ctx",
+     "c": "removed",
+     "v": "unstable",
+     "t": "context: - plugin-authoring: Make a mod: a change to Claude's own interface or behaviour, such as a panel or pane that…"
+    }
+   ]
+  }
+ }
+}

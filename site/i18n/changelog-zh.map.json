@@ -8566,6 +8566,7 @@
     "Changed Remote Control sessions to keep the folder they were started in: a connected client can no longer move a session to another folder": "调整 Remote Control 会话：保持在启动它们的文件夹中：已连接的客户端不能再把会话移到另一文件夹",
     "Changed managed `extraKnownMarketplaces` take-overs from an undeclared source: saved data is set aside for `cleanupPeriodDays`, and options and secrets until `claude plugin restore-set-aside`": "调整托管 `extraKnownMarketplaces` 对未声明来源的接管：已保存的数据搁置 `cleanupPeriodDays` 天，选项与密钥则搁置到执行 `claude plugin restore-set-aside` 为止",
     "[VSCode] Added a warning above the prompt box when both an auth token and an API key are set, matching the terminal's startup warning": "[VSCode] 新增提示框上方的警告：同时设置了认证令牌与 API key 时提示，与终端的启动警告一致",
-    "[VSCode] Fixed a plugin's permission request showing a name with hidden characters: it now reads \"a plugin\"": "[VSCode] 修复插件的权限请求显示带隐藏字符的名称的问题：现在显示为 \"a plugin\""
+    "[VSCode] Fixed a plugin's permission request showing a name with hidden characters: it now reads \"a plugin\"": "[VSCode] 修复插件的权限请求显示带隐藏字符的名称的问题：现在显示为 \"a plugin\"",
+    "Added fast mode on Vertex in the global, us and eu regions, falling back to standard speed if Vertex refuses it": "新增 Vertex 上的快速模式，适用于 global、us 与 eu 区域；Vertex 拒绝时回退到标准速度"
   }
 }
