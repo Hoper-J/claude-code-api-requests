@@ -45,7 +45,7 @@ CLAUDE_CONFIG_DIR=~/.claude-demo-capture claude login
 #   → canonical status 的 variants[] 加索引(去重)
 ```
 
-`capture.sh` 是个包装，你写在它后面的参数会原样转交给真正干活的引擎 `capture-version-matrix.sh`——引擎认的参数（`--only/--force/--registry/--npm-cache/--skip-preflight/--reclassify/--install-timeout` 等，完整列表跑 `capture-version-matrix.sh --help`）都能直接用。唯一的例外是 `--no-sanitize`，它由 `capture.sh` 自己处理（不转交引擎，作用见下文「自动脱敏」）。
+`capture.sh` 是个包装，你写在它后面的参数会原样转交给真正干活的引擎 `capture-version-matrix.sh`——引擎认的参数（`--only/--force/--registry/--npm-cache/--skip-preflight/--reclassify/--install-timeout` 等，完整列表跑 `capture-version-matrix.sh --help`）都能直接用。有两个由 `capture.sh` 自己处理、不转交引擎：`--no-sanitize`（见下文「自动脱敏」）与 `--fresh-model-list`（见下文「功能开关与模型列表」）。
 
 ## 每个版本一次周期（cycle.sh）
 
@@ -57,12 +57,14 @@ capture/cycle.sh 2.1.322 --controls none        # 只采样本
 
 单次采集分不清版本变化与服务端变化：同一构建换一天会发出不同的请求，还有几个字段在相邻两次采集之间不一致。所以一个周期会连续采集：
 
-1. 默认请求与钉定模型变体（每个家族取该版本当时的那一代），对输掉 MCP 连接竞速的样本做一次空闲重采；
+1. 默认请求与钉定模型变体（每个家族取该版本当时的那一代；模型交接的版本另把换下的旧模型再采一次），对输掉 MCP 连接竞速的样本做一次空闲重采；
 2. 在与上一版相比有变化的每条轴上，再采一份**重采**（这个构建再采一次）和一份**对照**（上一个构建、同一模型、现在采）——先采完所有轴的重采。
 
 随后 `node site/scripts/attribute.js` 把每个行级的变更项分类——*version*（对照仍是旧状态）、*server*（对照已经是新状态）、*unstable*（重采与新样本不一致）——写入 `versions/<v>/attribution.json`，站点据此标注这些 delta。两份采集缺一不可：缺少其中一份时什么都不写入，该版本保持未完成。能说明问题的对照或重采会在脱敏后保留在 `versions/<v>/controls/` 或 `repeats/` 下，其余丢弃。没有变化的版本不产生额外采集，模型交接的那一步跳过，脚本可重复执行——中断的运行会从停下的地方继续；某个版本补采之后，它后一个版本的归因会以新的前一版重做。
 
-**功能开关**：所有采集共用一个客户端配置目录，客户端把功能开关缓存在那里。换了构建之后的第一次运行会带着上一个构建留下的开关发出请求，之后才取到自己的（2.1.322 的默认样本就是一例，见 [findings](../corpus/findings.zh-CN.md#与版本无关的差异)）。所以采集周期每次换构建都先做一次不留样本的运行——默认请求之前一次，对照之前再一次。单独运行 `capture.sh` 时没有这一步：如果上一次运行的是别的版本，请运行两次。
+**新一代模型**：钉定哪些模型由 `site/scripts/lib/corpus.js` 中的 `FAMILIES` 表决定。某个版本带来新一代模型时，先把它连同首个版本加进这张表，再采集该版本。换下的旧模型无需处理：在交接版上，采集周期会用新构建把它再采一次，从而把这一步中模型的部分与构建的部分分开。
+
+**功能开关与模型列表**：所有采集共用一个客户端配置目录，客户端在那里缓存服务端下发的两样东西。换了构建之后的第一次运行会带着上一个构建留下的*功能开关*发出请求，之后才取到自己的（2.1.322 的默认样本就是一例，见 [findings](../corpus/findings.zh-CN.md#与版本无关的差异)）。*模型列表*决定默认模型，最多保留一小时，不管它原本是发给哪个构建的：沿用 2.1.353 列表的 2.1.354 仍以 Opus 5.5 为默认模型。所以采集周期每次换构建都先做一次不留样本的运行，并丢弃这份列表——默认请求之前一次，对照之前再一次。单独运行 `capture.sh` 时没有这一步：如果上一次运行的是别的版本，请运行两次，第一次加上 `--fresh-model-list`。
 
 ## 查看新版本（watch-versions）
 

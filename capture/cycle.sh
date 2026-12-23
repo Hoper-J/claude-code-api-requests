@@ -6,7 +6,8 @@
 # For each version, oldest first and in ONE window:
 #   1. the default request (skipped when a 200 sample already exists)
 #   2. the pinned-model variants: per model family, the generation that is current at that
-#      version (`node site/scripts/attribute.js <version> --variants`)
+#      version, and at a handover the outgoing model once more
+#      (`node site/scripts/attribute.js <version> --variants`)
 #      — a sample of 1 or 2 that lost the MCP connect race ("still connecting") is taken once
 #      more after an idle pause
 #   3. on every axis whose step from the previous version shows a change:
@@ -21,8 +22,9 @@
 #
 # Every run shares one client config dir, and the client caches its feature flags there. The first
 # run of a build after another one goes out with the flags that one left, and only then fetches its
-# own. So each change of build starts with a throwaway run, and the repeats of all axes come before
-# the first control.
+# own. The server's model list, which names the default model, is cached there as well, for up to an
+# hour and whichever build it was meant for. So each change of build starts with a throwaway run that
+# drops the list, and the repeats of all axes come before the first control.
 #
 # Idempotent: existing 200 samples and attributions are left alone, so a run that was cut short
 # resumes where it stopped. A version whose cycle completed is stamped in
@@ -93,7 +95,7 @@ switch_to() {
   [ "$LAST" != "$1" ] || return 0
   for n in 1 2 3; do
     rm -rf "$w"
-    if run_capture --only "$1" --root "$w" --no-sanitize && sample_ok "$w/versions/$1/full.json" "$w/versions/$1/status.json"; then
+    if run_capture --only "$1" --root "$w" --no-sanitize --fresh-model-list && sample_ok "$w/versions/$1/full.json" "$w/versions/$1/status.json"; then
       rm -rf "$w"; LAST="$1"; sleep "$PAUSE"; return 0
     fi
     [ "$n" -lt 3 ] || break

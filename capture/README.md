@@ -45,7 +45,7 @@ CLAUDE_CONFIG_DIR=~/.claude-demo-capture claude login
 #   → the canonical status gets the variant indexed in variants[] (deduped)
 ```
 
-`capture.sh` is a wrapper: the arguments you put after it are passed straight through to the engine `capture-version-matrix.sh` that does the real work — any argument the engine accepts (`--only/--force/--registry/--npm-cache/--skip-preflight/--reclassify/--install-timeout` etc., full list via `capture-version-matrix.sh --help`) works directly. The one exception is `--no-sanitize`, which `capture.sh` consumes itself (not passed to the engine; see "Auto-sanitize" below).
+`capture.sh` is a wrapper: the arguments you put after it are passed straight through to the engine `capture-version-matrix.sh` that does the real work — any argument the engine accepts (`--only/--force/--registry/--npm-cache/--skip-preflight/--reclassify/--install-timeout` etc., full list via `capture-version-matrix.sh --help`) works directly. Two belong to `capture.sh` itself and are not passed on: `--no-sanitize` (see "Auto-sanitize" below) and `--fresh-model-list` (see "Feature flags and model list" below).
 
 ## One cycle per version (cycle.sh)
 
@@ -57,12 +57,14 @@ capture/cycle.sh 2.1.322 --controls none        # samples only
 
 A single capture cannot tell a version change from a server-side one: the same build sends a different request on another day, and a few fields vary from one capture to the next. So a cycle captures, back to back:
 
-1. the default request and the pinned-model variants (per family, the generation that is current at that version), with one idle re-capture for any sample that lost the MCP connect race;
+1. the default request and the pinned-model variants (per family, the generation that is current at that version, and at a handover the outgoing model once more), with one idle re-capture for any sample that lost the MCP connect race;
 2. on every axis whose step from the previous version shows a change, a **repeat** (this build, once more) and a **control** (the previous build, same model, captured now) — the repeats of all axes first.
 
 `node site/scripts/attribute.js` then classifies each changed line-level item — *version* (the control still has the old state), *server* (the control already has the new one), *unstable* (the repeat disagrees) — into `versions/<v>/attribution.json`, which the site reads to mark those deltas. It takes both captures: with one of them missing nothing is stored and the version stays unfinished. A control or repeat that shows something is kept, sanitized, under `versions/<v>/controls/` or `repeats/`; the rest is discarded. Versions with no change cost no extra capture, model-handover steps are skipped, and the script is idempotent — a run cut short resumes where it stopped, and when a version is captured late, the attribution of the one after it is redone against the new predecessor.
 
-**Feature flags**: every run shares one client config directory, where the client caches its feature flags. The first run of a build after another one goes out with the flags that one left there, and only then fetches its own (the 2.1.322 default sample shows the effect, see [findings](../corpus/findings.md#differences-that-arent-about-the-version)). So the cycle starts each change of build with a throwaway run — before the default request and again before the controls. A plain `capture.sh` run does not: when the previous run was another version, run it twice.
+**New model generations**: which models are pinned comes from the `FAMILIES` table in `site/scripts/lib/corpus.js`. When a release brings a new generation, add it there with its first version before capturing that version. The outgoing model needs nothing: at the handover the cycle pins it once more on the new build, which separates the model's part of that step from the build's.
+
+**Feature flags and model list**: every run shares one client config directory, where the client caches two things the server sends it. The first run of a build after another one goes out with the *feature flags* that one left there, and only then fetches its own (the 2.1.322 default sample shows the effect, see [findings](../corpus/findings.md#differences-that-arent-about-the-version)). The *model list*, which names the default model, is kept for up to an hour whichever build it was meant for: 2.1.354 on the list of 2.1.353 still defaults to Opus 5.5. So the cycle starts each change of build with a throwaway run that also drops the list — before the default request and again before the controls. A plain `capture.sh` run does not: when the previous run was another version, run it twice, the first time with `--fresh-model-list`.
 
 ## Watching for new versions (watch-versions)
 

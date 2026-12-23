@@ -15,6 +15,7 @@
 #   capture/capture.sh --force --skip-preflight                  # full re-capture
 #   capture/capture.sh --reclassify              # recompute status from existing full.json
 #   capture/capture.sh --check                   # only check the sign-in, capture nothing
+#   … --fresh-model-list                         # when another version ran last: drop the model list it left (see below)
 #
 # Nothing is captured while the config dir is signed out.
 #
@@ -84,9 +85,10 @@ for d in "$PROJECT_DIR" "$(cd "$WORKDIR" && pwd -P | tr / -)"; do   # the second
   cp -f "$ARTIFACTS/memory-snapshot/"*.md "$CFG/projects/$d/memory/" 2>/dev/null || true
 done
 
-# --no-sanitize is ours, not the engine's — filter it out of the pass-through args.
+# --no-sanitize and --fresh-model-list are ours, not the engine's — filter them out of the pass-through args.
 # --help just prints the engine usage: skip the sanitize tail (nothing was captured).
 SANITIZE=1
+FRESH_LIST=0
 HELP=0
 CHECK=0; LIVE=1           # LIVE=0: nothing is sent, so the sign-in does not matter
 PROFILE=official          # corpus default; the ambient CCWRAP_PROFILE is deliberately ignored
@@ -96,6 +98,7 @@ for a in "$@"; do
   if [ "$WANT_PROFILE" = 1 ]; then PROFILE="$a"; WANT_PROFILE=0; continue; fi
   case "$a" in
     --no-sanitize) SANITIZE=0 ;;
+    --fresh-model-list) FRESH_LIST=1 ;;
     --profile)     WANT_PROFILE=1 ;;        # explicit per-run override (testing only)
     --help|-h)     HELP=1; LIVE=0; ARGS+=("$a") ;;
     --check)       CHECK=1 ;;
@@ -131,6 +134,10 @@ if [ "$LIVE" = 1 ]; then
     || { echo "error: $CFG is signed out — CLAUDE_CONFIG_DIR=\"$CFG\" claude login" >&2; exit 4; }
   [ "$CHECK" = 0 ] || { echo "[capture] signed in"; exit 0; }
 fi
+# The client keeps the server's model list, which names the default model, in the config dir for up to an
+# hour. The server answers each build with its own list, so a build that starts from another one's takes
+# that one's default model.
+[ "$LIVE$FRESH_LIST" != 11 ] || rm -f "$CFG"/cache/model-catalog/*.json
 echo "[capture] corpus=$CORPUS  config=$CFG  workdir=$WORKDIR  profile=$CCWRAP_PROFILE  (real ~/.claude untouched)"
 rc=0
 bash "$HERE/capture-version-matrix.sh" --root "$CORPUS" --workdir "$WORKDIR" ${ARGS[@]+"${ARGS[@]}"} || rc=$?

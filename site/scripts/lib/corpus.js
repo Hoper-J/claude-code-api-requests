@@ -9,6 +9,11 @@
    generation that was current then. A newer one must not be captured on an older version —
    the timeline would show its handover there.
 
+   outgoingModels(chains, version) lists the ones a cycle pins once more at a handover: a
+   generation, or a default model, that the previous version still had and this one replaces.
+   On the same build, old model against new separates the model's part of that step from the
+   build's.
+
    axisChains(corpusDir) resolves, for the default axis ("canonical") and each family axis,
    the sample that stands for the axis at every version — the same resolution the site's
    timeline uses — and attaches each sample's fine-grained items (see ./items.js), read when
@@ -19,8 +24,8 @@ const path = require("path");
 const { itemsOf } = require("./items.js");
 
 const FAMILIES = {
-  sonnet: { variants: ["claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-5"], canonical: /^claude-sonnet/,
-            since: { "claude-sonnet-5-5": "2.1.284", "claude-sonnet-5": "2.1.197", "claude-sonnet-4-5": "2.0.51" } },
+  sonnet: { variants: ["claude-sonnet-5-6", "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-5"], canonical: /^claude-sonnet/,
+            since: { "claude-sonnet-5-6": "2.1.354", "claude-sonnet-5-5": "2.1.284", "claude-sonnet-5": "2.1.197", "claude-sonnet-4-5": "2.0.51" } },
   haiku:  { variants: ["claude-haiku-5-5", "claude-haiku-4-5"], canonical: /^claude-haiku/,
             since: { "claude-haiku-5-5": "2.1.293", "claude-haiku-4-5": "2.0.0" } },
   fable:  { variants: ["claude-fable-5-2", "claude-fable-5-1", "claude-fable-5-1m"], canonical: /^claude-fable/,
@@ -34,6 +39,14 @@ const cmpV = (a, b) => { const x = skey(a), y = skey(b); for (let i = 0; i < 3; 
 const modelOf = (variantId) => MODEL_OF[variantId] || variantId;
 const pinnedModels = (version) => Object.values(FAMILIES)
   .map((f) => f.variants.find((id) => cmpV(version, f.since[id]) >= 0)).filter(Boolean).map(modelOf);
+const outgoingModels = ({ canonical }, version) => {
+  const i = canonical.findIndex((s) => s.version === version);
+  // not captured yet: the newest version before it
+  const prev = i >= 0 ? canonical[i - 1] : canonical.filter((s) => cmpV(s.version, version) < 0).pop();
+  if (!prev) return [];
+  const now = [...pinnedModels(version), ...(i >= 0 ? [canonical[i].model] : [])];
+  return [...pinnedModels(prev.version), ...(i >= 0 ? [prev.model] : [])].filter((m) => !now.some((n) => shortM(n) === shortM(m)));
+};
 const shortM = (m) => String(m || "").replace(/^claude-/, "").replace(/-\d{8}$/, "");
 
 function betasOf(headers) {
@@ -94,4 +107,4 @@ function axisChains(corpusDir, opts) {
   return { versions, chains };
 }
 
-module.exports = { FAMILIES, AXES, cmpV, modelOf, pinnedModels, shortM, betasOf, readSample, readJSON, axisChains };
+module.exports = { FAMILIES, AXES, cmpV, modelOf, pinnedModels, outgoingModels, shortM, betasOf, readSample, readJSON, axisChains };

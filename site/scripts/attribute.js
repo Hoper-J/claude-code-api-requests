@@ -18,7 +18,8 @@
 
    usage:
      node site/scripts/attribute.js <version> --variants
-         the models a cycle pins at <version> (per family, the generation current then), one per line
+         the models a cycle pins at <version>, one per line: per family, the generation current then,
+         and at a handover the outgoing model once more
      node site/scripts/attribute.js --unfinished <dir>
          versions that still need capture/cycle.sh, oldest first: no completion stamp in <dir>, or an
          attribution made against another predecessor (a version in between was captured later).
@@ -39,7 +40,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { AXES, cmpV, modelOf, pinnedModels, axisChains, readSample, readJSON, shortM } = require("./lib/corpus.js");
+const { AXES, cmpV, modelOf, pinnedModels, outgoingModels, axisChains, readSample, readJSON, shortM } = require("./lib/corpus.js");
 const { diffItems, labelOf, kindOf } = require("./lib/items.js");
 const { itemHash } = require("./lib/attribution.js");
 
@@ -72,9 +73,9 @@ if (flag("--unfinished")) {
 
 const version = positional[0];
 if (!version) die("missing <version>");
-if (flag("--variants")) { for (const m of pinnedModels(version)) console.log(m); process.exit(0); }
 
 const { chains } = axisChains(corpusDir);
+if (flag("--variants")) { for (const m of new Set([...pinnedModels(version), ...outgoingModels(chains, version)])) console.log(m); process.exit(0); }
 function step(axis) {
   const chain = chains[axis] || [];
   const i = chain.findIndex((s) => s.version === version);
