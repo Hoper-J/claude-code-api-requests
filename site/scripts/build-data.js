@@ -255,6 +255,11 @@ const toolId = o => { const k = JSON.stringify(o); let id = toolMap.get(k); if (
 const msgId = a => { const k = JSON.stringify(a); let id = msgMap.get(k); if (!id) { id = "m" + mId++; msgMap.set(k, id); MESSAGES[id] = a; } return id; };
 
 /* ---------- per-capture parse ---------- */
+/* The billing header (first system block) belongs to the single request: version, nonce, ids. One of its
+   fields, cc_exact_input (from 2.1.352), goes out with some requests of a build and not with others. Like
+   the nonce it is no difference between versions, so the character deltas leave it out; App.jsx does the
+   same for the compare view. */
+const deltaChars = texts => texts.reduce((n, t) => n + t.replace(/^(x-anthropic-billing-header:.*?) cc_exact_input=true;/, "$1").length, 0);
 function parseCapture(j, regime) {
   const body = (j.request && j.request.body) || {};
   if (body.data_flow) body.data_flow = maskFlow(body.data_flow, "id");
@@ -287,7 +292,7 @@ function parseCapture(j, regime) {
   const rep = parseReply(j.response);
   return {
     result: "ok", model: body.model, http_status: (j.response && j.response.status) || null, regime, aux: false,
-    system_chars, _system_sections, tools_count: toolIds.length, blocks, tools: toolIds, headers, betas,
+    system_chars, _delta_chars: deltaChars(sysArr), _system_sections, tools_count: toolIds.length, blocks, tools: toolIds, headers, betas,
     body_keys: Object.keys(body).sort(),
     max_tokens: body.max_tokens != null ? body.max_tokens : null,
     temperature: body.temperature != null ? body.temperature : null,
@@ -409,7 +414,7 @@ function computeDelta(prevMain, cur) {
     if (j(prevMain.stream) !== j(cur.stream)) d.stream_changed = { from: prevMain.stream ?? null, to: cur.stream ?? null };
     if (j(prevMain.context_management) !== j(cur.context_management)) d.context_management_changed = { from: prevMain.context_management, to: cur.context_management };
     if (j(prevMain.diagnostics) !== j(cur.diagnostics)) d.diagnostics_changed = { from: prevMain.diagnostics, to: cur.diagnostics };
-    const scd = cur.system_chars - prevMain.system_chars; if (scd) d.system_chars_delta = scd;
+    const scd = cur._delta_chars - prevMain._delta_chars; if (scd) d.system_chars_delta = scd;
     const pS = new Set(prevMain._system_sections || []), cS = new Set(cur._system_sections || []);
     const sa = (cur._system_sections || []).filter(x => !pS.has(x)); if (sa.length) d.system_sections_added = sa;
     const sr = (prevMain._system_sections || []).filter(x => !cS.has(x)); if (sr.length) d.system_sections_removed = sr;
@@ -523,7 +528,7 @@ for (const [fam, def] of Object.entries(FAMILIES)) {
   LENSES[fam] = chain;
 }
 
-for (const v of versions) { const r = parsed[v]; if (r) { delete r._toolNames; delete r._injectedBody; delete r._system_sections; delete r._items; (r.variants || []).forEach(x => { delete x.detail._toolNames; delete x.detail._injectedBody; delete x.detail._system_sections; delete x.detail._items; }); } }
+for (const v of versions) { const r = parsed[v]; if (r) { delete r._toolNames; delete r._injectedBody; delete r._system_sections; delete r._delta_chars; delete r._items; (r.variants || []).forEach(x => { delete x.detail._toolNames; delete x.detail._injectedBody; delete x.detail._system_sections; delete x.detail._delta_chars; delete x.detail._items; }); } }
 const mains = versions.filter(v => parsed[v] && !parsed[v].aux).length;
 const COUNTS = { total: versions.length, ok: mains, aux: AUX.size, fail: failSet.size };
 

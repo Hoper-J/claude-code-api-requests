@@ -591,10 +591,33 @@
   },
   {
    "id": "code-review-skill-entry",
-   "verdict": "unverified",
+   "verdict": "server",
    "title": {
-    "en": "The code-review skill entry, gone since 2.1.215, is back on the pinned-model samples at 2.1.223 and on the default request at 2.1.225",
-    "zh": "自 2.1.215 起消失的 code-review skill 条目，在钉定模型的样本上于 2.1.223 回来，在默认请求上于 2.1.225 回来"
+    "en": "The code-review skill entry is back by a server-side flag, which the default samples of 2.1.223 and 2.1.224 went out without",
+    "zh": "code-review skill 条目随服务端开关回来；2.1.223 与 2.1.224 的默认样本发出时还没有这个开关"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical"
+     ],
+     "versions": [
+      "2.1.225"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "- code-review:"
+    }
+   ]
+  },
+  {
+   "id": "code-review-entry-floor",
+   "verdict": "caveat",
+   "title": {
+    "en": "The code-review skill entry needs the 2.1.223 build and, besides, a server-side flag",
+    "zh": "code-review skill 条目需要 2.1.223 的构建，此外还取决于服务端开关"
    },
    "scope": [
     {
@@ -605,14 +628,6 @@
      ],
      "versions": [
       "2.1.223"
-     ]
-    },
-    {
-     "axes": [
-      "canonical"
-     ],
-     "versions": [
-      "2.1.225"
      ]
     }
    ],
@@ -650,10 +665,10 @@
   },
   {
    "id": "schedulewakeup-noop",
-   "verdict": "unverified",
+   "verdict": "server",
    "title": {
-    "en": "ScheduleWakeup's `noop` text reaches the pinned-model samples one version before the default request",
-    "zh": "ScheduleWakeup 的 `noop` 说明在钉定模型的样本上比默认请求早一个版本出现"
+    "en": "ScheduleWakeup's `noop` text comes with a server-side flag; the 2.1.227 default sample still went out with older cached flags",
+    "zh": "ScheduleWakeup 的 `noop` 说明由服务端开关带来；2.1.227 的默认样本发出时用的仍是此前缓存的开关"
    },
    "scope": [
     {
@@ -684,10 +699,10 @@
   },
   {
    "id": "reporting-outcomes-arrival",
-   "verdict": "unverified",
+   "verdict": "server",
    "title": {
-    "en": "The `# Reporting outcomes` section reaches the pinned-model samples at 2.1.251 and the default request at 2.1.252, which loses it again at 2.1.257",
-    "zh": "`# Reporting outcomes` 小节在 2.1.251 先出现在钉定模型的样本上，2.1.252 才到默认请求，默认请求又在 2.1.257 失去它"
+    "en": "The `# Reporting outcomes` section comes and goes with a server-side flag, not with the build",
+    "zh": "`# Reporting outcomes` 小节随服务端开关出现与消失，与构建无关"
    },
    "scope": [
     {
@@ -705,7 +720,16 @@
       "canonical"
      ],
      "versions": [
-      "2.1.252",
+      "2.1.252"
+     ]
+    },
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku"
+     ],
+     "versions": [
       "2.1.257"
      ]
     }
@@ -1450,6 +1474,104 @@
    ],
    "claims": [
     "tool"
+   ]
+  },
+  {
+   "id": "capture-system-linux",
+   "verdict": "capture",
+   "title": {
+    "en": "From 2.1.328 the samples are captured on Linux instead of macOS: the platform, OS version and working-directory lines follow the capture system, not the build",
+    "zh": "自 2.1.328 起样本改在 Linux 上采集（此前为 macOS）：平台、系统版本与工作目录这几行随采集系统变化，与构建无关"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "versions": [
+      "2.1.328"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": " - Platform: "
+    },
+    {
+     "ctx": " - OS Version: "
+    },
+    {
+     "ctx": " - Primary working directory: "
+    },
+    {
+     "ctx": " - Additional working directories:"
+    },
+    {
+     "ctx": "  - /tmp/example"
+    },
+    {
+     "ctx": "Contents of /private/tmp/example/CLAUDE.md"
+    },
+    {
+     "ctx": "Contents of /tmp/example/CLAUDE.md"
+    }
+   ]
+  },
+  {
+   "id": "web-fetch-agent",
+   "verdict": "server",
+   "title": {
+    "en": "`WebFetch` leaves the deferred-tool list and a `web-fetch` agent type takes its place: a server-side switch, older builds get it too",
+    "zh": "`WebFetch` 从 deferred 工具列表中消失，由 `web-fetch` 代理类型取代：服务端开关，更早的构建同样如此"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "versions": [
+      "2.1.328"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "WebFetch",
+     "change": "removed"
+    }
+   ]
+  },
+  {
+   "id": "web-fetch-agent-text",
+   "verdict": "caveat",
+   "title": {
+    "en": "The `web-fetch` agent type arrived by a server-side switch; the build itself only adds the sentence on the 15-minute page cache",
+    "zh": "`web-fetch` 代理类型由服务端开关带来；构建自身只新增了页面缓存 15 分钟的那句话"
+   },
+   "scope": [
+    {
+     "axes": [
+      "canonical",
+      "sonnet",
+      "haiku",
+      "fable"
+     ],
+     "versions": [
+      "2.1.328"
+     ]
+    }
+   ],
+   "match": [
+    {
+     "ctx": "- web-fetch: Use this to fetch",
+     "change": "added"
+    }
    ]
   }
  ]

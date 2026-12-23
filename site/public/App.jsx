@@ -809,7 +809,9 @@ function variantDelta(a, b){
   const ssa=bSecs.filter(x=>!aS.has(x)); if(ssa.length)d.system_sections_added=ssa;
   const ssr=[...aS].filter(x=>!bS.has(x)); if(ssr.length)d.system_sections_removed=ssr;
   if(rd.blocksChanged)d.reminder_blocks_changed=rd.blocksChanged;
-  const sc=(b.system||[]).reduce((s,x)=>s+x.text.length,0)-(a.system||[]).reduce((s,x)=>s+x.text.length,0); if(sc)d.system_chars_delta=sc;
+  // Without the billing header's cc_exact_input field, which some requests of a build carry and others don't (see build-data).
+  const chars=(s)=>(s||[]).reduce((n,x)=>n+x.text.replace(/^(x-anthropic-billing-header:.*?) cc_exact_input=true;/,"$1").length,0);
+  const sc=chars(b.system)-chars(a.system); if(sc)d.system_chars_delta=sc;
   if(a.model!==b.model)d.model_changed={from:a.model,to:b.model};
   if(a.max_tokens!==b.max_tokens)d.max_tokens_changed={from:a.max_tokens,to:b.max_tokens};
   if((a.effort||null)!==(b.effort||null))d.effort_changed={from:a.effort||null,to:b.effort||null};
