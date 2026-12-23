@@ -18,8 +18,11 @@
 #      from its stored sample, or a repeat that differs from the new one, is kept (sanitized)
 #      under versions/<v>/controls/ or versions/<v>/repeats/ as the evidence; the rest is
 #      discarded. Model-handover steps are skipped — the model accounts for those.
-#      The repeats of all axes come before the first control: every run shares one client config
-#      dir, where a build leaves its feature flags cached for the next.
+#
+# Every run shares one client config dir, and the client caches its feature flags there. The first
+# run of a build after another one goes out with the flags that one left, and only then fetches its
+# own. So each change of build starts with a throwaway run, and the repeats of all axes come before
+# the first control.
 #
 # Idempotent: existing 200 samples and attributions are left alone, so a run that was cut short
 # resumes where it stopped. A version whose cycle completed is stamped in
@@ -65,6 +68,7 @@ OUT="$TMP/output"
 START=$(date +%s)
 say() { printf '[cycle %s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
 DIRTY=0           # 1 once sanitize failed: stop, nothing may be captured on top or committed
+LAST=""           # the build that ran last in the config dir, as far as this script knows
 
 # sample_ok <sample.json> <status.json>  → 0 when the stored sample is an HTTP 200
 sample_ok() { [ -f "$1" ] && [ -f "$2" ] && [ "$(jq -r '.http_status // 0' "$2" 2>/dev/null)" = 200 ]; }
@@ -83,9 +87,24 @@ run_capture() {
   esac
   return "$rc"
 }
+# switch_to <version>  → a throwaway run of that build when another one ran last (see above); three tries
+switch_to() {
+  local n w="$TMP/throwaway"
+  [ "$LAST" != "$1" ] || return 0
+  for n in 1 2 3; do
+    rm -rf "$w"
+    if run_capture --only "$1" --root "$w" --no-sanitize && sample_ok "$w/versions/$1/full.json" "$w/versions/$1/status.json"; then
+      rm -rf "$w"; LAST="$1"; sleep "$PAUSE"; return 0
+    fi
+    [ "$n" -lt 3 ] || break
+    say "retry throwaway run of $1 ($n)"; sleep 45
+  done
+  say "throwaway run of $1: FAILED"; return 1
+}
 # attempt <label> <sample.json> <status.json> <capture.sh options…>  → 0 once a 200 sample is stored; three tries
 attempt() {
   local label=$1 sample=$2 status=$3 n; shift 3
+  switch_to "$V" || { say "$label: FAILED"; return 1; }
   for n in 1 2 3; do
     rm -f "$D/claude-wrapper.sh"      # a rewritten wrapper can keep a poisoned inode
     run_capture "$@" && sample_ok "$sample" "$status" && return 0
@@ -103,6 +122,7 @@ take() {
 # probe <root> <version> [<model>]  → a sanitized 200 sample at <root>/versions/<version>/full.json
 probe() {
   local root=$1 V=$2 M=${3:-}
+  switch_to "$V" || return 1
   run_capture --only "$V" --root "$root" --no-sanitize ${M:+--model "$M"} || return 1
   sample_ok "$root/versions/$V/full.json" "$root/versions/$V/status.json" || return 1
   node "$PROJ/sanitize/sanitize.js" --corpus "$root" > "$OUT" 2>&1 || { tail -3 "$OUT"; return 1; }

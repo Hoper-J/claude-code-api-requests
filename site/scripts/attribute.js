@@ -12,9 +12,9 @@
      unstable  the repeat disagrees with the new sample       → varies from capture to capture
      unverified  one of the two captures is missing, or the control is in a third state
 
-   All of these run in one client config dir, where a build leaves its feature flags cached for
-   the next run whatever its version. A flag that only the new build is meant to get can reach
-   the control that way and read as "server".
+   Each of these has to run on its own build's feature flags. The first run of a build in a config
+   dir goes out with the flags the build before it left there, so capture/cycle.sh starts every
+   change of build with a throwaway run.
 
    usage:
      node site/scripts/attribute.js <version> --variants
