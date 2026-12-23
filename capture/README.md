@@ -8,6 +8,7 @@ Captures the `--full` request/response/TLS that each Claude Code version sends, 
 cycle.sh                    ← one capture cycle per version: default request + variants + control/repeat attribution
    └─ capture.sh               ← self-contained wrapper: isolated config + sample-file env + writes into ../corpus
       └─ capture-version-matrix.sh   ← engine: list versions → install → ccwrap capture → classify → aggregate manifest → resume
+test/                       ← offline tests for the control flow of the scripts above
 ```
 
 ## External dependencies
@@ -15,7 +16,7 @@ cycle.sh                    ← one capture cycle per version: default request +
 - **[ccwrap](https://github.com/Hoper-J/ccwrap)** (a MITM capture tool; capture method in the [Headless capture](https://github.com/Hoper-J/ccwrap#headless-capture-ccwrap-capture) section): install with `npm i -g @hoper-j/ccwrap`.
   - Once installed, the script auto-discovers it (`CCWRAP_BIN` → PATH → `~/ccwrap/ccwrap` → sibling `../ccwrap/ccwrap` → `--ccwrap`); if none is found it prints the install command and exits.
   - The npm package covers darwin/linux × arm64/amd64; for other platforms, `go build` from source.
-- `npm` / `node` (early versions packaged as `cli.js` need node 18–22) / `jq` / `curl`.
+- `npm` / `node` (early versions packaged as `cli.js` need node 18–22) / `jq` / `curl` / `timeout` (macOS: `brew install coreutils`).
 
 ## One-time setup
 
@@ -76,6 +77,16 @@ launchctl load ~/Library/LaunchAgents/com.lineage.watch-versions.plist    # enab
 ```
 
 With nothing to do it exits in seconds (an unreachable npm is treated as transient, retried next round); logs go to `corpus/_cache/watch.log` (gitignored). A version stays on the list until its cycle is complete, whatever its age — the newest five per run, so a backlog drains over several runs; to leave one as it is, create `corpus/_cache/cycle-done/<version>` by hand. What a run did capture is rebuilt even when something else is still missing; only a failed sanitize stops everything. One capture run at a time: `corpus/_cache/watch.lock` holds the owner's PID, and the lock of a run that was killed is taken over by the next one. A failed changelog-snapshot fetch doesn't affect the main flow (the committed snapshot is kept; a new version temporarily shows the "no entry" state, self-healing next round); Chinese translations are a separate step, see [../site/i18n/README.md](../site/i18n/README.md).
+
+## Tests
+
+```bash
+capture/test/run.sh                       # every scenario
+capture/test/run.sh locks outage          # only these; --list prints their names
+TEST_BASH=/bin/bash capture/test/run.sh   # under another bash (macOS ships 3.2)
+```
+
+They cover the control flow of `cycle.sh` and `watch-versions.sh` and what `capture.sh` decides itself: which captures are taken and in what order, retries, what is stored when one fails, resuming, versions captured late, a backlog, locks, a failed sanitize, the check of the sign-in. Each scenario runs in a small repo of its own, with made-up samples and a stand-in for the captures, so nothing is downloaded or sent and no account is needed. CI runs all of them on every push. Not covered: real captures (sign-in, network, ccwrap, the engine), what a request says, the masking rules.
 
 ## Auto-sanitize
 

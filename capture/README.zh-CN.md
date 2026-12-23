@@ -8,6 +8,7 @@
 cycle.sh                    ← 每个版本一次采集周期:默认请求 + 变体 + 对照/重采归因
    └─ capture.sh               ← 自包含包装:隔离配置 + 示例文件环境 + 写进 ../corpus
       └─ capture-version-matrix.sh   ← 引擎:列版本→安装→ccwrap 抓取→分类→汇总 manifest→断点续跑
+test/                       ← 上述脚本流程控制的离线测试
 ```
 
 ## 外部依赖
@@ -15,7 +16,7 @@ cycle.sh                    ← 每个版本一次采集周期:默认请求 + �
 - **[ccwrap](https://github.com/Hoper-J/ccwrap)**（MITM 抓包工具，抓取方式见 [Headless capture](https://github.com/Hoper-J/ccwrap#headless-capture-ccwrap-capture) 节）：通过 `npm i -g @hoper-j/ccwrap` 安装。
   - 装好后脚本自动发现（`CCWRAP_BIN` → PATH → `~/ccwrap/ccwrap` → 同级 `../ccwrap/ccwrap` → `--ccwrap`），都没有就提示安装命令然后退出。
   - npm 包覆盖 darwin/linux × arm64/amd64，其他平台从源码 `go build`。
-- `npm` / `node`（早期打包成 `cli.js` 的旧版要 node 18–22）/ `jq` / `curl`。
+- `npm` / `node`（早期打包成 `cli.js` 的旧版要 node 18–22）/ `jq` / `curl` / `timeout`（macOS：`brew install coreutils`）。
 
 ## 一次性 setup
 
@@ -76,6 +77,16 @@ launchctl load ~/Library/LaunchAgents/com.lineage.watch-versions.plist    # 启�
 ```
 
 无事可做时几秒退出（npm 不可达视为瞬态，下轮重试），日志在 `corpus/_cache/watch.log`（gitignored）。一个版本在周期完成之前会一直留在清单上，不论新旧——每次运行取最新的五个，积压会在几次运行内清空；想让某个版本保持现状，手动创建 `corpus/_cache/cycle-done/<version>` 即可。某一项仍缺失时，已采到的内容照样重建；只有脱敏失败才会全部停下。同一时间只有一个采集在运行：`corpus/_cache/watch.lock` 记录持有者的 PID，被强行终止的运行留下的锁由下一次运行接管。changelog 快照拉取失败不影响主流程（保持已提交快照，新版本暂显"暂无条目"空态，下轮自愈），中文译文是独立环节，见 [../site/i18n/README.zh-CN.md](../site/i18n/README.zh-CN.md)。
+
+## 测试
+
+```bash
+capture/test/run.sh                       # 全部场景
+capture/test/run.sh locks outage          # 只跑这几个；--list 列出名称
+TEST_BASH=/bin/bash capture/test/run.sh   # 用另一个 bash 运行（macOS 自带 3.2）
+```
+
+测的是 `cycle.sh` 与 `watch-versions.sh` 的流程控制，以及 `capture.sh` 自己决定的几件事：采哪些、按什么顺序、失败后重试几次、其中一份失败时存什么、断点续跑、补采的版本、积压、锁、脱敏失败、登录检查。每个场景都在自己的小仓库里运行，样本是自造的，采集由替身代替，所以不下载、不发送任何内容，也不需要账号。CI 在每次推送时全部运行。不在测试范围内的有：真实的采集（登录、网络、ccwrap、引擎）、请求的内容、脱敏规则。
 
 ## 自动脱敏
 

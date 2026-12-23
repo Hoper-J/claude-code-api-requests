@@ -51,6 +51,7 @@ The data files in `corpus/` are **masked in place** by `sanitize/sanitize.js`, p
 | `capture/capture.sh …` | Capture (**auto-sanitizes**); flags: `--only`/`--force`/`--reclassify`/`--variant --model`/`--help` | [capture/README.md](capture/README.md) |
 | `capture/cycle.sh <version>… [--controls all\|canonical\|none]` | One capture cycle per version: default request + variants, plus a control and a repeat capture that classify each change as version / server-side / unstable | [capture/README.md](capture/README.md#one-cycle-per-version-cyclesh) |
 | `capture/watch-versions.sh [--push\|--install-launchd]` | Poll npm for new versions: capture → sanitize → refresh changelog snapshot → rebuild data + offline product | [capture/README.md](capture/README.md) |
+| `capture/test/run.sh [scenario…]` | Offline tests for the control flow of the capture scripts (no account, nothing is sent); CI runs them | [capture/README.md](capture/README.md#tests) |
 | `node sanitize/sanitize.js [--check]` | Sanitize; `--check` verifies without writing | [sanitize/README.md](sanitize/README.md) |
 | `node site/scripts/build-data.js corpus [--emit-json site/public/data]` | corpus → `data.js` + static JSON API, with built-in PII detection | [site/README.md](site/README.md) |
 | `node site/scripts/audit-corpus.js [--strict\|--json]` | Find the differences that look like server-side rollouts or per-capture toggles rather than version changes, and check them against `corpus/annotations.json` | [corpus/SCHEMA.md](corpus/SCHEMA.md#annotationsjson--deltas-that-are-not-version-changes) |

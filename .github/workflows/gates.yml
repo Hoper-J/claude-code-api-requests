@@ -24,3 +24,8 @@ jobs:
       # (the zh bake lints translations: code spans/URLs verbatim, ** parity)
       - name: build changelog data
         run: node site/scripts/build-changelog.js && node site/scripts/build-changelog-zh.js
+      # Gate 4: the capture scripts do the right thing when something fails, hangs or runs twice
+      # (offline: a stand-in replaces the captures, see capture/test/run.sh)
+      - name: test the capture scripts
+        run: capture/test/run.sh
+        timeout-minutes: 10
