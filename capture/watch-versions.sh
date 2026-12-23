@@ -14,6 +14,7 @@
 #       Generate ~/Library/LaunchAgents/com.lineage.watch-versions.plist
 #       (default interval 3600s) and print the enable/disable commands.
 #       Activation is left to you — it schedules real API captures.
+#       Elsewhere, run this script from cron with ccwrap, node, npm and jq on its PATH.
 #
 # Exit codes: 0 = nothing new / updated OK / another run in progress;
 #             1 = a cycle is still incomplete (what it did capture is rebuilt), a rebuild or

@@ -14,6 +14,9 @@
 #   capture/capture.sh --only "2.1.169" --refresh-versions --force --skip-preflight
 #   capture/capture.sh --force --skip-preflight                  # full re-capture
 #   capture/capture.sh --reclassify              # recompute status from existing full.json
+#   capture/capture.sh --check                   # only check the sign-in, capture nothing
+#
+# Nothing is captured while the config dir is signed out.
 #
 # Default uses the official npm registry. Slow networks (e.g. mainland China) may
 # add: --registry https://registry.npmmirror.com (optional; used for the version
@@ -23,8 +26,8 @@
 # (sanitize/sanitize.js, idempotent). Skip it with --no-sanitize (debug only —
 # raw captures carry operator PII; the pre-commit gate will still block commits).
 #
-# Exit codes: the engine's own, or 3 when that sanitize failed — corpus/ then holds raw
-# identifiers and must not be committed.
+# Exit codes: the engine's own; 3 when that sanitize failed — corpus/ then holds raw identifiers
+# and must not be committed; 4 when the config dir is signed out, so trying again will not help.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -33,7 +36,7 @@ CORPUS="$PROJ/corpus"
 ARTIFACTS="$CORPUS/example-artifacts"
 WORKDIR="/tmp/example"
 CFG="${CCWRAP_DEMO_CONFIG_DIR:-$HOME/.claude-demo-capture}"
-MEM_DST="$CFG/projects/-private-tmp-example/memory"   # /tmp/example → /private/tmp/example
+PROJECT_DIR=-private-tmp-example   # where the client keeps the workdir's memory: macOS resolves /tmp/example to /private/tmp/example
 
 # Resolve the external `ccwrap` CLI. Install it with `npm i -g @hoper-j/ccwrap`
 # (ships a prebuilt per-platform binary, lands on PATH). Discovery order:
@@ -76,13 +79,16 @@ ensure_ccwrap "$@"   # resolve ccwrap (or print an install hint) before doing an
 mkdir -p "$WORKDIR"
 cp -R "$ARTIFACTS/." "$WORKDIR/"
 rm -rf "$WORKDIR/memory-snapshot" "$WORKDIR/.DS_Store"
-mkdir -p "$MEM_DST"
-cp -f "$ARTIFACTS/memory-snapshot/"*.md "$MEM_DST/" 2>/dev/null || true
+for d in "$PROJECT_DIR" "$(cd "$WORKDIR" && pwd -P | tr / -)"; do   # the second is the same folder on macOS
+  mkdir -p "$CFG/projects/$d/memory"
+  cp -f "$ARTIFACTS/memory-snapshot/"*.md "$CFG/projects/$d/memory/" 2>/dev/null || true
+done
 
 # --no-sanitize is ours, not the engine's — filter it out of the pass-through args.
 # --help just prints the engine usage: skip the sanitize tail (nothing was captured).
 SANITIZE=1
 HELP=0
+CHECK=0; LIVE=1           # LIVE=0: nothing is sent, so the sign-in does not matter
 PROFILE=official          # corpus default; the ambient CCWRAP_PROFILE is deliberately ignored
 ARGS=()
 WANT_PROFILE=0
@@ -91,12 +97,27 @@ for a in "$@"; do
   case "$a" in
     --no-sanitize) SANITIZE=0 ;;
     --profile)     WANT_PROFILE=1 ;;        # explicit per-run override (testing only)
-    --help|-h)     HELP=1; ARGS+=("$a") ;;
+    --help|-h)     HELP=1; LIVE=0; ARGS+=("$a") ;;
+    --check)       CHECK=1 ;;
+    --reclassify|--dry-run) LIVE=0; ARGS+=("$a") ;;
     *)             ARGS+=("$a") ;;
   esac
 done
 
+# A capture run from inside a Claude Code session inherits that session's variables (its messaging
+# socket, effort, entrypoint, …), and they change the request.
+for v in $(env | sed -nE 's/^((CLAUDE|ANTHROPIC)[A-Z0-9_]*)=.*/\1/p'); do unset "$v"; done
 export CLAUDE_CONFIG_DIR="$CFG"
+# The account's claude.ai connectors are not part of the sample environment, and as remote servers
+# they would be listed as connected in one capture and as still connecting in the next.
+export ENABLE_CLAUDEAI_MCP_SERVERS=false
+if [ "$(uname -s)" != Darwin ]; then
+  # Keep the memory, and its path in the request, where macOS has them (client 2.1.234 or later;
+  # an older one finds its copy in the folder it derives itself).
+  export CLAUDE_CODE_PROJECT_DIR_NAME="$PROJECT_DIR"
+  # The request names the shell; cron would make it /bin/sh.
+  login_shell="$(getent passwd "$(id -u)" | cut -d: -f7 || true)"; [ -z "$login_shell" ] || export SHELL="$login_shell"
+fi
 # Captures default to the official Anthropic profile (passthrough, claude's own OAuth).
 # The operator's default/ambient ccwrap profile may be a third-party gateway whose auth
 # override strips the oauth-2025-04-20 beta and yields a non-faithful request — so we set
@@ -104,6 +125,12 @@ export CLAUDE_CONFIG_DIR="$CFG"
 # profile from silently leaking into the corpus. Override per-run for testing only with
 # `capture.sh --profile <name>` (do NOT commit non-official captures).
 export CCWRAP_PROFILE="$PROFILE"
+
+if [ "$LIVE" = 1 ]; then
+  jq -e .oauthAccount "$CFG/.claude.json" > /dev/null 2>&1 \
+    || { echo "error: $CFG is signed out — CLAUDE_CONFIG_DIR=\"$CFG\" claude login" >&2; exit 4; }
+  [ "$CHECK" = 0 ] || { echo "[capture] signed in"; exit 0; }
+fi
 echo "[capture] corpus=$CORPUS  config=$CFG  workdir=$WORKDIR  profile=$CCWRAP_PROFILE  (real ~/.claude untouched)"
 rc=0
 bash "$HERE/capture-version-matrix.sh" --root "$CORPUS" --workdir "$WORKDIR" ${ARGS[@]+"${ARGS[@]}"} || rc=$?

@@ -66,15 +66,17 @@ const CORPUS = ci >= 0 ? args[ci + 1] : path.join(__dirname, "..", "corpus");
 const MAP_PATH = path.join(__dirname, ".tls-map.json");
 
 /* ---- string scrubbing, shape-identical to build-data.js ---- */
-/* Operator home dir ONLY (the capturing user's real home, resolved at
-   runtime). A generic /Users/<any> rule would also swallow corpus-authored
+/* Operator home dirs ONLY, resolved at runtime: the capturing user's real home
+   and, where that is another one, the home this repo sits in (a mounted folder).
+   A generic /Users/<any> rule would also swallow corpus-authored
    documentation examples like the Bash quoting demo `cd "/Users/name/My
    Documents"` — those must stay verbatim. Only the identifying PREFIX is
    replaced (with the shell convention `~`); the path tail under it is
    non-sensitive and teaching-relevant (e.g. the memory dir layout), so it
    stays. */
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const RE_HOME = new RegExp(reEsc(os.homedir()) + "(?=/|\\b)", "g");
+const HOMES = [os.homedir(), (/^\/(?:Users|home)\/[^/]+/.exec(__dirname) || [])[0]].filter(Boolean);
+const RE_HOME = new RegExp("(?:" + HOMES.map(reEsc).join("|") + ")(?=/|\\b)", "g");
 /* Operator emails only — @anthropic.com addresses are corpus-authored content
    (e.g. the commit-trailer "Co-Authored-By: … <noreply@anthropic.com>" in the
    Bash tool description) and must stay verbatim. */

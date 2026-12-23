@@ -26,8 +26,7 @@
 # corpus/_cache/cycle-done/ (machine-local); the watcher keeps re-running those without a stamp —
 # to leave one as it is, create its stamp by hand. Captures go through capture.sh (official
 # profile, isolated config dir); the npm registry is pinned to npmjs for the version list and
-# installs. A session shell may export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, which changes the
-# request — it is dropped per run.
+# installs.
 #
 # Exit codes: 0 = every version is complete; 1 = something is still missing, or another run holds
 #             the lock; 2 = bad usage; 3 = sanitize failed: corpus/ holds raw identifiers, do NOT
@@ -38,7 +37,6 @@ PROJ="$(cd "$HERE/.." && pwd)"
 CORPUS="$PROJ/corpus"
 ATTRIBUTE="$PROJ/site/scripts/attribute.js"
 REG="https://registry.npmjs.org"
-RUN=(env -u CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC)
 PAUSE=20          # seconds between captures
 LIMIT=2700        # cut a run off after this long: above the engine's own limits (1800 s for the install, 600 s for the capture)
 
@@ -62,6 +60,7 @@ mkdir -p "$CORPUS/_cache"
 take_lock "$CORPUS/_cache/watch.lock" || { echo "cycle: $LOCK_NOTE" >&2; exit 1; }
 TMP="$(mktemp -d /tmp/cycle.XXXXXX)" || { release_lock; exit 1; }
 trap 'rm -rf "$TMP"; release_lock' EXIT
+timeout 60 bash "$HERE/capture.sh" --check || exit 1   # signed in?
 OUT="$TMP/output"
 START=$(date +%s)
 say() { printf '[cycle %s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
@@ -76,7 +75,7 @@ slug() { printf '%s' "$1" | sed 's/\[1m\]/-1m/; s/[^A-Za-z0-9._-]/-/g'; }
 run_capture() {
   local rc
   # output to a file, not a pipe: an install that outlives a cut-off run would hold the pipe open
-  timeout -k 30 "$LIMIT" "${RUN[@]}" bash "$HERE/capture.sh" "$@" --registry "$REG" --skip-preflight < /dev/null > "$OUT" 2>&1; rc=$?
+  timeout -k 30 "$LIMIT" bash "$HERE/capture.sh" "$@" --registry "$REG" --skip-preflight < /dev/null > "$OUT" 2>&1; rc=$?
   grep -E '✓ ok|✗|variant stored|error:|ERROR:' "$OUT" | head -2 | cut -c1-160
   case "$rc" in
     3) DIRTY=1 ;;

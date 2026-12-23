@@ -74,7 +74,8 @@ const OUT = outArg || path.join(__dirname, "..", "public", "data.js");
    Shape-identical to the corpus-level scrubber (../../sanitize/sanitize.js).
    Change either side and you MUST sync the other; the guarded invariant is
    that data.js built before and after corpus sanitization is byte-identical.
-   - home paths: operator's real home only (corpus-authored examples like
+   - home paths: the operator's real home and the home the repo sits in, no
+     other (corpus-authored examples like
      "/Users/name/My Documents" in the Bash quoting demo stay verbatim);
      only the identifying prefix is replaced with `~` — the tail is kept
    - emails: operator only; @anthropic.com is corpus content
@@ -82,7 +83,8 @@ const OUT = outArg || path.join(__dirname, "..", "public", "data.js");
      capture day (CAP_DAY) — constant corpus examples like 2025-07-01 stay */
 const os = require("os");
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const RE_OP_HOME = new RegExp(reEsc(os.homedir()) + "(?=/|\\b)", "g");
+const HOMES = [os.homedir(), (/^\/(?:Users|home)\/[^/]+/.exec(__dirname) || [])[0]].filter(Boolean);
+const RE_OP_HOME = new RegExp("(?:" + HOMES.map(reEsc).join("|") + ")(?=/|\\b)", "g");
 let CAP_DAY = null; // capture day of the version being parsed; set by the walk
 /* capDay ±1 day: the injected local "today" can differ from the UTC capture
    stamp by a calendar day when a capture straddles midnight (shape-identical to
@@ -523,7 +525,7 @@ const out = { COUNTS, BLOCKS, TOOLDEFS, MESSAGES, VERSIONS, INDEX, LENSES, NOTES
 const json = JSON.stringify(out);
 const leaks = [];
 for (const [name, re] of [
-  ["home path", new RegExp(reEsc(os.homedir()))], // operator home only; /Users/name examples are corpus content
+  ["home path", new RegExp(HOMES.map(reEsc).join("|"))], // operator homes only; /Users/name examples are corpus content
   ["raw email", /[A-Za-z0-9._%+-]+@(?!anthropic\.com\b)[A-Za-z0-9-]+\.[A-Za-z]{2,}/], // @anthropic.com is corpus content
   ["sk-ant token", /sk-ant-[A-Za-z0-9_-]+/],
 ]) {
