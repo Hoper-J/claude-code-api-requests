@@ -23,7 +23,7 @@
 
 - CLI 标志/命令：`--resume`、`claude agents`、`/model`、`/plugin` 等（通常已在反引号里）。
 - 环境变量、settings 键名、工具名（Bash/Read/Edit/WebFetch/SendMessage/ToolSearch/EnterWorktree…）。
-- 产品/技术名：Claude Code、Claude、Opus/Sonnet/Haiku/Fable、Bedrock、Vertex、Foundry、VS Code、JetBrains、IntelliJ、WSL、Windows Terminal、tmux、PowerShell、OAuth、OTEL、MCP、MCPB、SDK、API、IDE、Esc、Ctrl+O、SIGTERM、SIGKILL、EAUTH、errno、emoji、OneDrive、npm、git、worktree（Claude 功能）、worker、shell、token。
+- 产品/技术名：Claude Code、Claude、Opus/Sonnet/Haiku/Fable、Bedrock、Vertex、Foundry、VS Code、JetBrains、IntelliJ、WSL、Windows Terminal、tmux、PowerShell、OAuth、OTEL、MCP、MCPB、SDK、API、IDE、Esc、Ctrl+O、SIGTERM、SIGKILL、EAUTH、errno、emoji、OneDrive、npm、git、worktree（Claude 功能）、worker、shell、token、Remote Control、Code Mode、Cowork、computer use、artifact、advisor、effort、mod、runner。
 - 行首方括号范围标签逐字保留，如 `[VSCode]`。
 
 ## 术语表（全集一致）
@@ -38,13 +38,22 @@ scrollback 回滚缓冲 · checkpoint 检查点 · compact 压缩 · context win
 thinking 思考 · voice mode 语音模式 · dispatch 派发 · schedule/cron 调度 ·
 working tree（git）工作树 · attach/reattach 连接/重新连接 · quota/credits 额度 ·
 rate limit 限流 · interrupt 中断 · streaming 流式输出 · fallback model 回退模型 ·
-prompt cache 提示缓存 · startup 启动 · cold start 冷启动 · regression in X（X 引入的回归）
+prompt cache 提示缓存 · startup 启动 · cold start 冷启动 · regression in X（X 引入的回归） ·
+cloud session 云端会话 · self-hosted runner 自托管 runner · background task 后台任务 · scheduled task 调度任务 ·
+routine 例程 · teammate 队友 · turn 轮次 · queued message 排队消息 · tool call/result 工具调用/工具结果 ·
+permission prompt 权限提示 · permission mode 权限模式 · allow/ask/deny rule allow/ask/deny 规则 · allowlist 允许列表 ·
+trust dialog 信任对话框 · workspace trust 工作区信任 · safety check 安全检查 · feature flag 功能开关 ·
+system prompt 系统提示词 · prompt suggestion 提示建议 · connector 连接器 · gateway 网关 · third-party provider 第三方提供商 ·
+usage limit 用量限额 · usage credits 用量额度 · spend limit 支出限额 · plan (subscription) 套餐 · sign in/out 登录/登出 ·
+fast mode 快速模式 · fullscreen mode 全屏模式 · screen reader mode 屏幕阅读器模式 · voice dictation 语音听写 ·
+message box 消息框 · prompt box 提示输入框 · side bar 侧栏 · side panel 侧边面板 · pane 窗格 · tab 标签页 ·
+transcript view 转录视图 · working directory 工作目录 · pull request 拉取请求 · new look (VS Code) 新外观
 
 注意区分：**dispatch=派发**（派任务给 agent）vs **schedule=调度**（cron/定时），**worktree**（Claude 功能，保留原文）vs **working tree**（git 概念，译"工作树"）。
 
 ## 句式
 
-- "Fixed …" → "修复……的问题"（或同义自然句式）；"Added …" → "新增……";"Improved …" → "改进……"；"Reduced …" → "降低……"；"Removed …" → "移除……";"X now does Y" → "X 现在会 Y"。
+- "Fixed …" → "修复……的问题"（或同义自然句式）；"Added …" → "新增……";"Improved …" → "改进……"；"Reduced …" → "降低……"；"Removed …" → "移除……"；"Changed …" → "调整……：……"或"将……改为……"；"X now does Y" → "X 现在会 Y"。
 - 简洁技术语域；不加注释、不扩写、不省略信息；原文分号/破折号结构尽量保形。
 - 数字、版本号、单位原样（30 秒、5 Hz、~30-50ms 可保留原格式）。
 

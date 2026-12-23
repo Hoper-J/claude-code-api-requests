@@ -1,0 +1,524 @@
+{
+ "schema_version": 1,
+ "version": "2.1.328",
+ "axes": {
+  "canonical": {
+   "sample": "canonical",
+   "prev": "2.1.327",
+   "prev_sample": "canonical",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 391,
+    "repeat": 213
+   },
+   "control_drift": 16,
+   "repeat_drift": 0,
+   "counts": {
+    "version": 11,
+    "server": 15,
+    "unstable": 0,
+    "unverified": 0
+   },
+   "items": [
+    {
+     "h": "b80a83a30f",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: Contents of /tmp/example/CLAUDE.md (project instructions, checked into the codebase):"
+    },
+    {
+     "h": "ee7e6e0008",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - Primary working directory: /tmp/example"
+    },
+    {
+     "h": "84cce62773",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - Platform: linux"
+    },
+    {
+     "h": "01dd779234",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - OS Version: Linux 6.8.0-155-generic"
+    },
+    {
+     "h": "062294115c",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: - anthropic-skills:chrome-browser: Read this skill before the first step that uses Claude in Chrome, the brow…"
+    },
+    {
+     "h": "68c836173d",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: - anthropic-skills:google-workspace: Read this before the first Google Drive, Docs, Sheets or Slides connecto…"
+    },
+    {
+     "h": "7c7048aaa5",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: Contents of /private/tmp/example/CLAUDE.md (project instructions, checked into the codebase):"
+    },
+    {
+     "h": "f98d520c7c",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Primary working directory: /private/tmp/example"
+    },
+    {
+     "h": "e3b9956b1e",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Additional working directories:"
+    },
+    {
+     "h": "d9ee8e07ba",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:   - /tmp/example"
+    },
+    {
+     "h": "d529e12347",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Platform: darwin"
+    },
+    {
+     "h": "7ec3121a96",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - OS Version: Darwin 25.2.0"
+    },
+    {
+     "h": "fa1225e1ca",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: WebFetch"
+    },
+    {
+     "h": "03658f26b9",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: - anthropic-skills:chrome-browser: Read this skill before the first step that uses Claude in Chrome, the brow…"
+    },
+    {
+     "h": "5405e392fa",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: - anthropic-skills:google-workspace: Read this before the first Google Drive, Docs, Sheets or Slides connecto…"
+    }
+   ]
+  },
+  "sonnet": {
+   "sample": "claude-sonnet-5-5",
+   "prev": "2.1.322",
+   "prev_sample": "claude-sonnet-5-5",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 430,
+    "repeat": 253
+   },
+   "control_drift": 16,
+   "repeat_drift": 0,
+   "counts": {
+    "version": 29,
+    "server": 15,
+    "unstable": 0,
+    "unverified": 0
+   },
+   "items": [
+    {
+     "h": "b80a83a30f",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: Contents of /tmp/example/CLAUDE.md (project instructions, checked into the codebase):"
+    },
+    {
+     "h": "ee7e6e0008",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - Primary working directory: /tmp/example"
+    },
+    {
+     "h": "84cce62773",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - Platform: linux"
+    },
+    {
+     "h": "01dd779234",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - OS Version: Linux 6.8.0-155-generic"
+    },
+    {
+     "h": "062294115c",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: - anthropic-skills:chrome-browser: Read this skill before the first step that uses Claude in Chrome, the brow…"
+    },
+    {
+     "h": "68c836173d",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: - anthropic-skills:google-workspace: Read this before the first Google Drive, Docs, Sheets or Slides connecto…"
+    },
+    {
+     "h": "7c7048aaa5",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: Contents of /private/tmp/example/CLAUDE.md (project instructions, checked into the codebase):"
+    },
+    {
+     "h": "f98d520c7c",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Primary working directory: /private/tmp/example"
+    },
+    {
+     "h": "e3b9956b1e",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Additional working directories:"
+    },
+    {
+     "h": "d9ee8e07ba",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:   - /tmp/example"
+    },
+    {
+     "h": "d529e12347",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Platform: darwin"
+    },
+    {
+     "h": "7ec3121a96",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - OS Version: Darwin 25.2.0"
+    },
+    {
+     "h": "fa1225e1ca",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: WebFetch"
+    },
+    {
+     "h": "03658f26b9",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: - anthropic-skills:chrome-browser: Read this skill before the first step that uses Claude in Chrome, the brow…"
+    },
+    {
+     "h": "5405e392fa",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: - anthropic-skills:google-workspace: Read this before the first Google Drive, Docs, Sheets or Slides connecto…"
+    }
+   ]
+  },
+  "haiku": {
+   "sample": "claude-haiku-5-5",
+   "prev": "2.1.322",
+   "prev_sample": "claude-haiku-5-5",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 469,
+    "repeat": 294
+   },
+   "control_drift": 16,
+   "repeat_drift": 2,
+   "counts": {
+    "version": 29,
+    "server": 15,
+    "unstable": 2,
+    "unverified": 0
+   },
+   "items": [
+    {
+     "h": "b80a83a30f",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: Contents of /tmp/example/CLAUDE.md (project instructions, checked into the codebase):"
+    },
+    {
+     "h": "ee7e6e0008",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - Primary working directory: /tmp/example"
+    },
+    {
+     "h": "84cce62773",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - Platform: linux"
+    },
+    {
+     "h": "01dd779234",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - OS Version: Linux 6.8.0-155-generic"
+    },
+    {
+     "h": "e246ffa420",
+     "k": "ctx",
+     "c": "added",
+     "v": "unstable",
+     "t": "context: - anthropic-skills:android-widget-builder: Makes, changes or fixes a Home Screen widget for the Claude app on…"
+    },
+    {
+     "h": "db262d42f4",
+     "k": "ctx",
+     "c": "added",
+     "v": "unstable",
+     "t": "context: - anthropic-skills:iphone-widget-builder: Makes a Home or Lock Screen widget for the Claude app on iPhone or …"
+    },
+    {
+     "h": "062294115c",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: - anthropic-skills:chrome-browser: Read this skill before the first step that uses Claude in Chrome, the brow…"
+    },
+    {
+     "h": "68c836173d",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: - anthropic-skills:google-workspace: Read this before the first Google Drive, Docs, Sheets or Slides connecto…"
+    },
+    {
+     "h": "7c7048aaa5",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: Contents of /private/tmp/example/CLAUDE.md (project instructions, checked into the codebase):"
+    },
+    {
+     "h": "f98d520c7c",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Primary working directory: /private/tmp/example"
+    },
+    {
+     "h": "e3b9956b1e",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Additional working directories:"
+    },
+    {
+     "h": "d9ee8e07ba",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:   - /tmp/example"
+    },
+    {
+     "h": "d529e12347",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Platform: darwin"
+    },
+    {
+     "h": "7ec3121a96",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - OS Version: Darwin 25.2.0"
+    },
+    {
+     "h": "fa1225e1ca",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: WebFetch"
+    },
+    {
+     "h": "03658f26b9",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: - anthropic-skills:chrome-browser: Read this skill before the first step that uses Claude in Chrome, the brow…"
+    },
+    {
+     "h": "5405e392fa",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: - anthropic-skills:google-workspace: Read this before the first Google Drive, Docs, Sheets or Slides connecto…"
+    }
+   ]
+  },
+  "fable": {
+   "sample": "claude-fable-5-2",
+   "prev": "2.1.322",
+   "prev_sample": "claude-fable-5-2",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 525,
+    "repeat": 341
+   },
+   "control_drift": 16,
+   "repeat_drift": 0,
+   "counts": {
+    "version": 29,
+    "server": 15,
+    "unstable": 0,
+    "unverified": 0
+   },
+   "items": [
+    {
+     "h": "b80a83a30f",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: Contents of /tmp/example/CLAUDE.md (project instructions, checked into the codebase):"
+    },
+    {
+     "h": "ee7e6e0008",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - Primary working directory: /tmp/example"
+    },
+    {
+     "h": "84cce62773",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - Platform: linux"
+    },
+    {
+     "h": "01dd779234",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - OS Version: Linux 6.8.0-155-generic"
+    },
+    {
+     "h": "062294115c",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: - anthropic-skills:chrome-browser: Read this skill before the first step that uses Claude in Chrome, the brow…"
+    },
+    {
+     "h": "68c836173d",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context: - anthropic-skills:google-workspace: Read this before the first Google Drive, Docs, Sheets or Slides connecto…"
+    },
+    {
+     "h": "7c7048aaa5",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: Contents of /private/tmp/example/CLAUDE.md (project instructions, checked into the codebase):"
+    },
+    {
+     "h": "f98d520c7c",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Primary working directory: /private/tmp/example"
+    },
+    {
+     "h": "e3b9956b1e",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Additional working directories:"
+    },
+    {
+     "h": "d9ee8e07ba",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:   - /tmp/example"
+    },
+    {
+     "h": "d529e12347",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - Platform: darwin"
+    },
+    {
+     "h": "7ec3121a96",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context:  - OS Version: Darwin 25.2.0"
+    },
+    {
+     "h": "fa1225e1ca",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: WebFetch"
+    },
+    {
+     "h": "03658f26b9",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: - anthropic-skills:chrome-browser: Read this skill before the first step that uses Claude in Chrome, the brow…"
+    },
+    {
+     "h": "5405e392fa",
+     "k": "ctx",
+     "c": "removed",
+     "v": "server",
+     "t": "context: - anthropic-skills:google-workspace: Read this before the first Google Drive, Docs, Sheets or Slides connecto…"
+    }
+   ]
+  }
+ }
+}

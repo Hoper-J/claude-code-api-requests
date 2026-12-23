@@ -1,0 +1,86 @@
+{
+ "schema_version": 1,
+ "version": "2.1.332",
+ "axes": {
+  "canonical": {
+   "sample": "canonical",
+   "prev": "2.1.331",
+   "prev_sample": "canonical",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 243,
+    "repeat": 127
+   },
+   "control_drift": 0,
+   "repeat_drift": 0,
+   "counts": {
+    "version": 3,
+    "server": 0,
+    "unstable": 0,
+    "unverified": 0
+   },
+   "items": []
+  },
+  "sonnet": {
+   "sample": "claude-sonnet-5-5",
+   "prev": "2.1.331",
+   "prev_sample": "claude-sonnet-5-5",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 407,
+    "repeat": 238
+   },
+   "control_drift": 1,
+   "repeat_drift": 1,
+   "counts": {
+    "version": 3,
+    "server": 0,
+    "unstable": 0,
+    "unverified": 0
+   },
+   "items": []
+  },
+  "haiku": {
+   "sample": "claude-haiku-5-5",
+   "prev": "2.1.331",
+   "prev_sample": "claude-haiku-5-5",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 446,
+    "repeat": 284
+   },
+   "control_drift": 1,
+   "repeat_drift": 1,
+   "counts": {
+    "version": 3,
+    "server": 0,
+    "unstable": 0,
+    "unverified": 0
+   },
+   "items": []
+  },
+  "fable": {
+   "sample": "claude-fable-5-2",
+   "prev": "2.1.331",
+   "prev_sample": "claude-fable-5-2",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 485,
+    "repeat": 323
+   },
+   "control_drift": 1,
+   "repeat_drift": 1,
+   "counts": {
+    "version": 3,
+    "server": 0,
+    "unstable": 0,
+    "unverified": 0
+   },
+   "items": []
+  }
+ }
+}

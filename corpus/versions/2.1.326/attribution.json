@@ -1,0 +1,26 @@
+{
+ "schema_version": 1,
+ "version": "2.1.326",
+ "axes": {
+  "canonical": {
+   "sample": "canonical",
+   "prev": "2.1.325",
+   "prev_sample": "canonical",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 1490,
+    "repeat": 1529
+   },
+   "control_drift": 0,
+   "repeat_drift": 0,
+   "counts": {
+    "version": 2,
+    "server": 0,
+    "unstable": 0,
+    "unverified": 0
+   },
+   "items": []
+  }
+ }
+}

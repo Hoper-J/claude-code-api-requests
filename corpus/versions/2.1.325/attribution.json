@@ -1,0 +1,34 @@
+{
+ "schema_version": 1,
+ "version": "2.1.325",
+ "axes": {
+  "canonical": {
+   "sample": "canonical",
+   "prev": "2.1.324",
+   "prev_sample": "canonical",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 1580,
+    "repeat": 1619
+   },
+   "control_drift": 1,
+   "repeat_drift": 0,
+   "counts": {
+    "version": 0,
+    "server": 1,
+    "unstable": 0,
+    "unverified": 0
+   },
+   "items": [
+    {
+     "h": "24f25f03cd",
+     "k": "ctx",
+     "c": "added",
+     "v": "server",
+     "t": "context:  - In `curl`, send untrusted values with `--form-string`, not `-F`."
+    }
+   ]
+  }
+ }
+}

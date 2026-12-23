@@ -1,0 +1,46 @@
+{
+ "schema_version": 1,
+ "version": "2.1.354",
+ "axes": {
+  "haiku": {
+   "sample": "claude-haiku-5-5",
+   "prev": "2.1.353",
+   "prev_sample": "claude-haiku-5-5",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 1157,
+    "repeat": 985
+   },
+   "control_drift": 0,
+   "repeat_drift": 0,
+   "counts": {
+    "version": 3,
+    "server": 0,
+    "unstable": 0,
+    "unverified": 0
+   },
+   "items": []
+  },
+  "fable": {
+   "sample": "claude-fable-5-2",
+   "prev": "2.1.353",
+   "prev_sample": "claude-fable-5-2",
+   "control": true,
+   "repeat": true,
+   "offset_s": {
+    "control": 1197,
+    "repeat": 1043
+   },
+   "control_drift": 0,
+   "repeat_drift": 0,
+   "counts": {
+    "version": 7,
+    "server": 0,
+    "unstable": 0,
+    "unverified": 0
+   },
+   "items": []
+  }
+ }
+}
