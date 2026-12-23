@@ -120,6 +120,6 @@ Written by `capture/cycle.sh` (from 2.1.322) next to a version's samples. On eac
 - The site turns the server / unstable items into automatic notes on the row; `annotations.json` is for what needs a name and a findings row.
 
 ## PII fields
-The PII in the corpus (`metadata.user_id`, the `# userEmail` block, local paths, session headers, capture date, TLS fingerprints) is placeholder-masked by `../sanitize/sanitize.js`: `<user_id>(159 chars)`, `<email>`, `<ja3#N>`. For the exact rules see [../sanitize/README.md](../sanitize/README.md).
+The PII in the corpus (`metadata.user_id`, the `# userEmail` block, local paths, session headers, experiment assignment, capture date, TLS fingerprints) is placeholder-masked by `../sanitize/sanitize.js`: `<user_id>(159 chars)`, `<email>`, `<ja3#N>`, `<atis#…>` (header `X-Cc-Atis`; the same label = the same experiment group). For the exact rules see [../sanitize/README.md](../sanitize/README.md).
 
 **A freshly captured version re-introduces the raw values, so you must re-run sanitize before committing.**

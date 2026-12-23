@@ -32,6 +32,9 @@
    3. Request headers X-Claude-Code-Session-Id / X-Client-Request-Id
       (session/request uuids) → <masked>(N chars). The display pipeline
       DROPs them anyway.
+      X-Cc-Atis (some requests of 2.1.238–2.1.316: the server-side experiment
+      the account was assigned to, undocumented) → <atis#digest>(N chars), a
+      short digest of its group part: samples of one group keep one label.
    4. TLS: **pseudonymized, not dropped** (keeps the grouping structure;
       the UI never displays TLS by project decision):
       - ja3 / ja4 / peetprint (6 distinct values each across the corpus =
@@ -52,6 +55,7 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+const crypto = require("crypto");
 
 const args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
@@ -216,8 +220,19 @@ function maskFlow(x, key) {
   return x;
 }
 
+/* ---- X-Cc-Atis: either the group alone or "v1.<group>.<…>.<…>.<…>", whose other parts cannot be
+   read and change with every request. A digest rather than a running number, so that both copies of
+   the rule arrive at the same label without a shared table. ---- */
+function atisLabel(v) {
+  const s = String(v);
+  if (MASKED.test(s)) return s;
+  const p = s.split("."), group = p[0] === "v1" && p[1] ? p[1] : s;
+  return `<atis#${crypto.createHash("sha256").update(group).digest("hex").slice(0, 6)}>(${s.length} chars)`;
+}
+
 /* ---- one capture file (full.json / variants/<id>.json) ---- */
 const HDR_SESSION = /^(x-claude-code-session-id|x-client-request-id)$/i;
+const HDR_ATIS = /^x-cc-atis$/i;
 function sanitizeCapture(j, capDay) {
   if (j.request) {
     if (j.request.body && j.request.body.metadata) {
@@ -230,6 +245,7 @@ function sanitizeCapture(j, capDay) {
         const v = Array.isArray(h[k]) ? h[k][0] : h[k];
         if (!MASKED.test(String(v))) h[k] = maskNamed("masked", v);
       }
+      if (HDR_ATIS.test(k)) h[k] = Array.isArray(h[k]) ? h[k].map(atisLabel) : atisLabel(h[k]);
     }
   }
   return deepSanitize(j, capDay);
@@ -245,7 +261,7 @@ function findLeaks(str, file, capDay) {
   for (const _ of str.matchAll(RE_SKANT)) { leaks.push(`${file}: sk-ant token`); break; }
   for (const m of str.matchAll(/"(user_id|account_uuid|device_id|session_id)"\s*:\s*"(?![<{])/g)) leaks.push(`${file}: raw ${m[1]} value`);
   for (const m of str.matchAll(/"(id|event_id)"\s*:\s*"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"/gi)) leaks.push(`${file}: raw ${m[1]} value (data_flow)`);
-  for (const m of str.matchAll(/"(X-Claude-Code-Session-Id|X-Client-Request-Id)"\s*:\s*"(?!<)/gi)) leaks.push(`${file}: raw ${m[1]} header`);
+  for (const m of str.matchAll(/"(X-Claude-Code-Session-Id|X-Client-Request-Id|X-Cc-Atis)"\s*:\s*\[?\s*"(?!<)/gi)) leaks.push(`${file}: raw ${m[1]} header`);
   for (const m of str.matchAll(/"(ja3|ja4|peetprint|clienthello_hex)"\s*:\s*"(?!<)/g)) leaks.push(`${file}: raw tls ${m[1]}`);
   if (/"tls_groups"\s*:\s*\{\s*"(?!<)/.test(str)) leaks.push(`${file}: raw tls_groups key`);
   if (capDay) for (const d of captureDays(capDay)) {

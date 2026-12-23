@@ -82,6 +82,7 @@ const OUT = outArg || path.join(__dirname, "..", "public", "data.js");
    - dates: "Today's date …" masked only when the value equals the version's
      capture day (CAP_DAY) — constant corpus examples like 2025-07-01 stay */
 const os = require("os");
+const crypto = require("crypto");
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const HOMES = [os.homedir(), (/^\/(?:Users|home)\/[^/]+/.exec(__dirname) || [])[0]].filter(Boolean);
 const RE_OP_HOME = new RegExp("(?:" + HOMES.map(reEsc).join("|") + ")(?=/|\\b)", "g");
@@ -124,15 +125,25 @@ function maskFlow(x, key) {
   return x;
 }
 
+/* X-Cc-Atis (some requests of 2.1.238–2.1.316): the group part of an experiment assignment, as a short digest */
+function atisLabel(v) {
+  const s = String(v);
+  if (/^<[^>]+>(\(\d+ chars\))?$/.test(s)) return s;
+  const p = s.split("."), group = p[0] === "v1" && p[1] ? p[1] : s;
+  return `<atis#${crypto.createHash("sha256").update(group).digest("hex").slice(0, 6)}>(${s.length} chars)`;
+}
+
 /* ---------- headers: denylist + mask ---------- */
 const HDR_DROP = /^(request-id|date|x-request-id|anthropic-ratelimit-|cf-ray|x-client-request-id|x-claude-code-session-id|content-length|host|connection|accept-encoding)/i;
 const HDR_MASK = /^(authorization|x-api-key|cookie|proxy-authorization)$/i;
+const HDR_ATIS = /^x-cc-atis$/i;
 function cleanHeaders(hsrc) {
   const out = {};
   for (const k of Object.keys(hsrc || {})) {
     if (HDR_DROP.test(k)) continue;
     const v = Array.isArray(hsrc[k]) ? hsrc[k][0] : hsrc[k];
     if (HDR_MASK.test(k)) { const s = String(v); out[k] = /</.test(s) ? s : `<masked>(${s.length} chars)`; continue; }
+    if (HDR_ATIS.test(k)) { out[k] = atisLabel(v); continue; }
     out[k] = sanitize(v);
   }
   return out;
@@ -543,6 +554,7 @@ for (const [name, re] of [
   ["home path", new RegExp(HOMES.map(reEsc).join("|"))], // operator homes only; /Users/name examples are corpus content
   ["raw email", /[A-Za-z0-9._%+-]+@(?!anthropic\.com\b)[A-Za-z0-9-]+\.[A-Za-z]{2,}/], // @anthropic.com is corpus content
   ["sk-ant token", /sk-ant-[A-Za-z0-9_-]+/],
+  ["raw X-Cc-Atis", /"x-cc-atis":"(?!<)/i],
 ]) {
   const m = json.match(re);
   if (m && m[0] !== "<email>") leaks.push(`${name}: …${json.slice(Math.max(0, m.index - 40), m.index + 60)}…`);

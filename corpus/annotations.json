@@ -906,8 +906,8 @@
    "id": "opus5-limit-and-pasted-content",
    "verdict": "server",
    "title": {
-    "en": "opus-5 `max_tokens` 128,000 and the `<pasted_content>` paragraph: a rollout between two captures six minutes apart",
-    "zh": "opus-5 的 `max_tokens` 128,000 与 `<pasted_content>` 段落：相隔六分钟的两次采集之间的灰度"
+    "en": "opus-5 `max_tokens` 128,000 and the `<pasted_content>` paragraph appear between two captures six minutes apart; the sample with them carries an experiment mark (`X-Cc-Atis`)",
+    "zh": "opus-5 的 `max_tokens` 128,000 与 `<pasted_content>` 段落在相隔六分钟的两次采集之间出现；带有它们的样本有实验标识（`X-Cc-Atis`）"
    },
    "scope": [
     {
@@ -1034,8 +1034,8 @@
    "id": "fable-max-tokens-flicker",
    "verdict": "unstable",
    "title": {
-    "en": "fable-5-1 `max_tokens` 128,000 on one sample only",
-    "zh": "fable-5-1 的 `max_tokens` 128,000 只出现在一份样本上"
+    "en": "fable-5-1 `max_tokens` 128,000 on one sample only, which carries an experiment mark (`X-Cc-Atis`)",
+    "zh": "fable-5-1 的 `max_tokens` 128,000 只出现在一份样本上，该样本带有实验标识（`X-Cc-Atis`）"
    },
    "scope": [
     {
@@ -1131,8 +1131,8 @@
    "id": "sonnet5-prompt-flag",
    "verdict": "unstable",
    "title": {
-    "en": "The sonnet-5 variant gets the opus-class prompt (and 128,000) on one sample, then the classic prompt again",
-    "zh": "sonnet-5 变体在一份样本上拿到 opus 系提示词与 128,000，随后又回到经典提示词"
+    "en": "The sonnet-5 variant gets the opus-class prompt (and 128,000) on one sample, which carries an experiment mark (`X-Cc-Atis`), then the classic prompt again",
+    "zh": "sonnet-5 变体在一份带实验标识（`X-Cc-Atis`）的样本上拿到 opus 系提示词与 128,000，随后又回到经典提示词"
    },
    "scope": [
     {
@@ -1164,8 +1164,8 @@
    "id": "agent-description-rewrite",
    "verdict": "server",
    "title": {
-    "en": "The longer Agent tool description: a rollout that first alternates per session, then follows the model",
-    "zh": "更长的 Agent 工具描述：先按会话交替、后按模型区分的灰度"
+    "en": "The longer Agent tool description: first on samples with an experiment mark (`X-Cc-Atis`), later by model",
+    "zh": "更长的 Agent 工具描述：起初出现在带实验标识（`X-Cc-Atis`）的样本上，后来按模型区分"
    },
    "scope": [
     {

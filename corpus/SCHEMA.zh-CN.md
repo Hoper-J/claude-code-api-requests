@@ -120,6 +120,6 @@ versions/2.1.170/
 - 站点把 server / unstable 的条目变成该行上的自动标注；`annotations.json` 用于需要命名并写进 findings 的情况。
 
 ## PII 字段
-语料里的 PII（`metadata.user_id`、`# userEmail` 块、本机路径、会话头、捕获日期、TLS 指纹）已由 `../sanitize/sanitize.js` 占位脱敏处理：`<user_id>(159 chars)`、`<email>`、`<ja3#N>`。具体规则见 [../sanitize/README.zh-CN.md](../sanitize/README.zh-CN.md)。
+语料里的 PII（`metadata.user_id`、`# userEmail` 块、本机路径、会话头、实验分组标识、捕获日期、TLS 指纹）已由 `../sanitize/sanitize.js` 占位脱敏处理：`<user_id>(159 chars)`、`<email>`、`<ja3#N>`、`<atis#…>`（请求头 `X-Cc-Atis`，标签相同即同一实验组）。具体规则见 [../sanitize/README.zh-CN.md](../sanitize/README.zh-CN.md)。
 
 **新抓的版本会重新带入原始值，所以提交前必须重跑 sanitize 清洗。**
