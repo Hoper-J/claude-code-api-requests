@@ -11,7 +11,8 @@
 
    axisChains(corpusDir) resolves, for the default axis ("canonical") and each family axis,
    the sample that stands for the axis at every version — the same resolution the site's
-   timeline uses — and attaches each sample's fine-grained items (see ./items.js). */
+   timeline uses — and attaches each sample's fine-grained items (see ./items.js), read when
+   first used. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -54,6 +55,15 @@ function readSample(file, clean) {
   const betas = betasOf(req.headers);
   return { body, betas, model: body.model, items: itemsOf(body, betas, clean), http: (raw.response && raw.response.status) || null };
 }
+/* The same, but read from disk only when one of its contents is first used; `model` comes from
+   the status file. The attribution compares two neighbours and need not load the corpus. */
+function lazySample(file, clean, status, rest) {
+  let s = null;
+  const get = () => (s = s || readSample(file, clean));
+  const o = Object.assign({ file }, rest, { model: status.model_in_request || get().model });
+  for (const k of ["body", "betas", "items", "http"]) Object.defineProperty(o, k, { enumerable: true, get: () => get()[k] });
+  return o;
+}
 const readJSON = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return {}; } };
 
 function axisChains(corpusDir, opts) {
@@ -68,7 +78,7 @@ function axisChains(corpusDir, opts) {
     const full = path.join(dir, "full.json");
     if (!fs.existsSync(full)) continue;
     const status = readJSON(path.join(dir, "status.json"));
-    const canon = Object.assign(readSample(full, o.clean), { version: v, sample: "canonical", file: full, captured_at: status.captured_at || null, group: status.capture_group || null });
+    const canon = lazySample(full, o.clean, status, { version: v, sample: "canonical", captured_at: status.captured_at || null, group: status.capture_group || null });
     chains.canonical.push(canon);
     const vdir = path.join(dir, "variants");
     const have = fs.existsSync(vdir) ? new Set(fs.readdirSync(vdir).filter((n) => n.endsWith(".json") && !n.endsWith(".status.json")).map((n) => n.replace(/\.json$/, ""))) : new Set();
@@ -77,7 +87,7 @@ function axisChains(corpusDir, opts) {
       if (vid) {
         const f = path.join(vdir, vid + ".json");
         const vs = readJSON(path.join(vdir, vid + ".status.json"));
-        chains[fam].push(Object.assign(readSample(f, o.clean), { version: v, sample: vid, file: f, captured_at: vs.captured_at || status.captured_at || null, group: vs.capture_group || null }));
+        chains[fam].push(lazySample(f, o.clean, vs, { version: v, sample: vid, captured_at: vs.captured_at || status.captured_at || null, group: vs.capture_group || null }));
       } else if (def.canonical.test(canon.model || "")) chains[fam].push(canon);
     }
   }
