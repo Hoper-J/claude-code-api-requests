@@ -115,6 +115,15 @@ function sanitizeMetadata(md) {
   return sanitizeJSON(md);
 }
 
+/* data_flow (from 2.1.330): the random ids of the one request, UUID version 4 */
+const UUID4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function maskFlow(x, key) {
+  if (typeof x === "string") return UUID4.test(x) ? maskIdNamed(key, x) : x;
+  if (Array.isArray(x)) return x.map((y) => maskFlow(y, key));
+  if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, maskFlow(v, k)]));
+  return x;
+}
+
 /* ---------- headers: denylist + mask ---------- */
 const HDR_DROP = /^(request-id|date|x-request-id|anthropic-ratelimit-|cf-ray|x-client-request-id|x-claude-code-session-id|content-length|host|connection|accept-encoding)/i;
 const HDR_MASK = /^(authorization|x-api-key|cookie|proxy-authorization)$/i;
@@ -248,6 +257,7 @@ const msgId = a => { const k = JSON.stringify(a); let id = msgMap.get(k); if (!i
 /* ---------- per-capture parse ---------- */
 function parseCapture(j, regime) {
   const body = (j.request && j.request.body) || {};
+  if (body.data_flow) body.data_flow = maskFlow(body.data_flow, "id");
   const sysArr = (body.system || []).map(b => sanitize(b.text || ""));
   const blocks = sysArr.map(blockId);
   const system_chars = sysArr.reduce((a, t) => a + t.length, 0);

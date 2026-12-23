@@ -15,6 +15,7 @@ node sanitize/sanitize.js --check    # check only, no rewrite; residual PII → 
 |---|---|---|---|
 | API key | `request.headers.Authorization` | redacted by ccwrap at capture time | `Bearer sk-ant-‹redacted 108 chars›` |
 | Account/device/session ids | `request.body.metadata.user_id` (old versions: an opaque string; new versions: a JSON-string holding `device_id`/`account_uuid`/`session_id`) | **shape-preserving mask**: keep key order and original length | `<user_id>(159 chars)` / `{"device_id":"<device_id>(64 chars)",…}` |
+| Session/event ids of a request | `request.body.data_flow` (from 2.1.330) — the random UUIDs in it; ids derived from a name are the same in every request and stay | **shape-preserving mask** | `<id>(36 chars)` / `<event_id>(36 chars)` |
 | Operator email | the `# userEmail` block in `messages[*]` | placeholder substitution, but `<noreply@anthropic.com>` is left unchanged | `<email>` |
 | Local paths | `meta.claude_bin`, `status.claude_bin`, `manifest.ccwrap`, memory paths inside system/messages | replace the local home-dir prefix (`os.homedir()`, and the home dir the repo sits in) | `~/.claude-demo-capture/…/memory/MEMORY.md` |
 | Session/request uuid | headers `X-Claude-Code-Session-Id` / `X-Client-Request-Id` | mask | `<masked>(36 chars)` |

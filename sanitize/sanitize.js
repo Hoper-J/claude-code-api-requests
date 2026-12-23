@@ -26,6 +26,9 @@
       length and key order:
       - unparseable string        → "<user_id>(159 chars)"
       - JSON-string object        → each value "<key>(N chars)", re-stringified
+      request.body.data_flow (from 2.1.330): the random ids in it — session,
+      event — get the same mask, "<id>(36 chars)"; ids derived from a name
+      (UUID version 5) are the same in every request and stay.
    3. Request headers X-Claude-Code-Session-Id / X-Client-Request-Id
       (session/request uuids) → <masked>(N chars). The display pipeline
       DROPs them anyway.
@@ -204,6 +207,15 @@ function maskMetadata(md) {
   return md;
 }
 
+/* ---- data_flow: the random ids (UUID version 4) of this one request ---- */
+const UUID4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function maskFlow(x, key) {
+  if (typeof x === "string") return UUID4.test(x) ? maskNamed(key, x) : x;
+  if (Array.isArray(x)) return x.map((y) => maskFlow(y, key));
+  if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, maskFlow(v, k)]));
+  return x;
+}
+
 /* ---- one capture file (full.json / variants/<id>.json) ---- */
 const HDR_SESSION = /^(x-claude-code-session-id|x-client-request-id)$/i;
 function sanitizeCapture(j, capDay) {
@@ -211,6 +223,7 @@ function sanitizeCapture(j, capDay) {
     if (j.request.body && j.request.body.metadata) {
       j.request.body.metadata = maskMetadata(j.request.body.metadata);
     }
+    if (j.request.body && j.request.body.data_flow) j.request.body.data_flow = maskFlow(j.request.body.data_flow, "id");
     const h = j.request.headers || {};
     for (const k of Object.keys(h)) {
       if (HDR_SESSION.test(k)) {
@@ -231,6 +244,7 @@ function findLeaks(str, file, capDay) {
   for (const _ of str.matchAll(RE_HOME)) { leaks.push(`${file}: operator home path`); break; }
   for (const _ of str.matchAll(RE_SKANT)) { leaks.push(`${file}: sk-ant token`); break; }
   for (const m of str.matchAll(/"(user_id|account_uuid|device_id|session_id)"\s*:\s*"(?![<{])/g)) leaks.push(`${file}: raw ${m[1]} value`);
+  for (const m of str.matchAll(/"(id|event_id)"\s*:\s*"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"/gi)) leaks.push(`${file}: raw ${m[1]} value (data_flow)`);
   for (const m of str.matchAll(/"(X-Claude-Code-Session-Id|X-Client-Request-Id)"\s*:\s*"(?!<)/gi)) leaks.push(`${file}: raw ${m[1]} header`);
   for (const m of str.matchAll(/"(ja3|ja4|peetprint|clienthello_hex)"\s*:\s*"(?!<)/g)) leaks.push(`${file}: raw tls ${m[1]}`);
   if (/"tls_groups"\s*:\s*\{\s*"(?!<)/.test(str)) leaks.push(`${file}: raw tls_groups key`);

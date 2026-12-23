@@ -15,6 +15,7 @@ node sanitize/sanitize.js --check    # 只检查不改写;有残留 PII → exit
 |---|---|---|---|
 | API key | `request.headers.Authorization` | 抓取时由 ccwrap 脱敏 | `Bearer sk-ant-‹redacted 108 chars›` |
 | 账号/设备/会话标识 | `request.body.metadata.user_id`（旧版不可解析 string；新版 JSON-string 含 `device_id`/`account_uuid`/`session_id`） | **同形掩码**：保留 key 顺序与原始长度 | `<user_id>(159 chars)` / `{"device_id":"<device_id>(64 chars)",…}` |
+| 请求内的会话/事件 id | `request.body.data_flow`（自 2.1.330 起）中的随机 UUID；由名称派生的 id 在每次请求中都相同，保持不变 | **同形掩码** | `<id>(36 chars)` / `<event_id>(36 chars)` |
 | 操作者邮箱 | `messages[*]` 的 `# userEmail` 块 | 占位符替换。但`<noreply@anthropic.com>` 保持不变 | `<email>` |
 | 本机路径 | `meta.claude_bin`、`status.claude_bin`、`manifest.ccwrap`、system/messages 里的 memory 路径 | 替换本地目录前缀（`os.homedir()`，以及仓库所在的 home 目录） | `~/.claude-demo-capture/…/memory/MEMORY.md` |
 | 会话/请求 uuid | 请求头 `X-Claude-Code-Session-Id` / `X-Client-Request-Id` | 掩码 | `<masked>(36 chars)` |
