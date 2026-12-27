@@ -102,8 +102,9 @@ They cover the control flow of `cycle.sh` and `watch-versions.sh` and what `capt
 
 ## Gotchas
 
-- **npm install timeout**: newer versions package a ~200MB native binary (Bun); on a slow link the first install takes ~400s. The engine's default `--install-timeout` is 1800 (a slow link has needed 1,300s; npm's own fetch-timeout still guards a truly stuck connection), and it reuses the global cache by default (`~/.npm`, so a reinstall is near-instant) — the default uses the official registry, no mirror needed.
-- **Networks where the official registry is slow (e.g. mainland China)**: you can add `--registry <your mirror>` (e.g. `https://registry.npmmirror.com`) to speed up the install; this is optional and doesn't affect the captured corpus.
+- **npm install timeout**: newer versions package a ~200MB native binary (Bun); on a slow link the first install can take many minutes. The engine's default `--install-timeout` is therefore 1800 seconds (npm's own fetch-timeout still guards a truly stuck connection), and it reuses the global cache by default (`~/.npm`, so a reinstall is near-instant).
+- **Networks where the official registry is slow (e.g. mainland China)**: you can add `--registry <your mirror>` (e.g. `https://registry.npmmirror.com`) to speed up the install; this is optional and doesn't affect the captured corpus. `cycle.sh` and the watcher always take the official registry, because a mirror can lag behind it.
+- **Networks with a proxy**: the scripts leave your settings alone. npm follows its own (`.npmrc`, `HTTPS_PROXY`), the captures follow the egress of ccwrap's `official` profile, which by default is the proxy of the environment. If every capture should take the same route, set it there.
 - **EACCES within 1s of install**: `~/.npm` has root-owned files → `sudo chown -R "$(id -u):$(id -g)" ~/.npm`.
 - **Preflight failure ("could not record /v1/messages")**: a single trial capture is sometimes flaky; once setup is verified, use `--skip-preflight` to skip it.
 - **Relative `--root`**: gets silently mkdir'd to the wrong place; `capture.sh` already uses an absolute path.

@@ -15,7 +15,7 @@
 #     default. If your environment routes Claude elsewhere (a corporate gateway,
 #     an eval/SDK endpoint like /api/eval/sdk-*), capture will time out with
 #     "no request to api.anthropic.com/v1/messages". The preflight check below
-#     catches that BEFORE installing 214 versions. Override with
+#     catches that BEFORE anything is installed. Override with
 #     --capture-host/--capture-path if you knowingly run a custom endpoint.
 #   * Resume is first-class: every artifact is written atomically (.tmp + mv),
 #     a version with a valid full.json is skipped on re-run, and the manifest is
@@ -41,15 +41,14 @@ CAP_TIMEOUT="60s"                 # ccwrap capture --timeout (request wait)
 HARD_TIMEOUT=600                  # outer wall clock for the CAPTURE phase (install
                                   # is guarded separately by INSTALL_TIMEOUT)
 INSTALL_TIMEOUT=1800              # npm install per version. Newer builds bundle a
-                                  # ~200MB native binary; a slow-but-progressing
-                                  # download legitimately needs ~400s. npm's own
-                                  # fetch-timeout still guards a truly stuck connection.
+                                  # ~200MB native binary, which can take a slow link
+                                  # many minutes. npm's own fetch-timeout still
+                                  # guards a truly stuck connection.
 NPM_CACHE=""                      # npm --cache dir; default = global (~/.npm) so
                                   # downloads are REUSED across runs and the
                                   # shared native deps (sharp) download once
 REGISTRY=""                       # npm --registry (e.g. https://registry.npmmirror.com);
-                                  # when set with no HTTPS_PROXY, the stale ~/.npmrc
-                                  # proxy is bypassed (direct mirror)
+                                  # unset => the one npm is set up with
 SLEEP=5                           # pace between versions
 PRUNE=1                           # delete node_modules after a successful capture
 FORCE=0
@@ -101,11 +100,11 @@ Capture:
 
 Run control:
   --hard-timeout SEC       outer per-version timeout (default 600)
-  --install-timeout SEC    npm install timeout (default 700)
+  --install-timeout SEC    npm install timeout (default 1800)
   --npm-cache DIR          npm --cache (default: global ~/.npm — reuses already
                            downloaded tarballs across runs; shared deps download once)
-  --registry URL           npm --registry (e.g. https://registry.npmmirror.com);
-                           with no HTTPS_PROXY the stale ~/.npmrc proxy is bypassed
+  --registry URL           npm --registry (e.g. https://registry.npmmirror.com;
+                           default: the one npm is set up with)
   --sleep SEC              pace between versions (default 5)
   --no-prune               keep node_modules (default: prune after success)
   --skip-preflight         skip the env sanity capture
@@ -175,7 +174,7 @@ run_with_timeout() {
   # (the subshell + ccwrap + node + claude) is killed on deadline, not just the
   # immediate subshell. `set -m` makes a backgrounded job a process-group leader
   # (pgid == pid); `kill -SIG -$pid` then signals the entire group. Without this
-  # the grandchildren orphan and leak across the 214-version run.
+  # the grandchildren orphan and leak across a full run.
   local had_m=0; case "$-" in *m*) had_m=1;; esac
   set -m
   "$@" & local pid=$!
@@ -317,19 +316,19 @@ preflight() {
 
   { [ "$SKIP_PREFLIGHT" = 1 ] || [ "$DRY_RUN" = 1 ] || [ "$RECLASSIFY" = 1 ]; } && return 0  # reclassify makes no live call
 
-  # npm registry reachability (using do_install's proxy logic). Catches the
-  # stale-.npmrc-proxy hang up front instead of burning 300s/version.
+  # npm registry reachability: a registry or proxy that doesn't answer is found out
+  # here, not by waiting out npm's 300s fetch-timeout on every version.
   if run_with_timeout 25 npm_reachable; then
     say "${C_DIM}npm     : registry reachable${C_RST}"
   else
     note "${C_RED}preflight:${C_RST} npm cannot reach the registry within 25s (installs would hang on npm's 300s fetch-timeout)."
-    note "  npm https-proxy = $(npm config get https-proxy 2>/dev/null) (from ~/.npmrc);  env HTTPS_PROXY = ${HTTPS_PROXY:-<unset>}"
-    note "  Fix: point ~/.npmrc proxy at a running proxy, or export HTTPS_PROXY to one, then re-run."
+    note "  registry = ${REGISTRY:-$(npm config get registry 2>/dev/null)};  npm https-proxy = $(npm config get https-proxy 2>/dev/null);  env HTTPS_PROXY = ${HTTPS_PROXY:-<unset>}"
+    note "  Fix: give npm a registry and, where one is needed, a proxy that it can reach (.npmrc, HTTPS_PROXY, --registry), then re-run."
     return 1
   fi
 
   # Env sanity: one real capture against the system claude. Catches the
-  # "Claude routes somewhere other than /v1/messages" trap before 214 installs.
+  # "Claude routes somewhere other than /v1/messages" trap before any install.
   local sysclaude; sysclaude="$(command -v claude || true)"
   [ -z "$sysclaude" ] && { note "${C_YEL}preflight:${C_RST} no 'claude' on PATH to sanity-check; pass --skip-preflight to proceed."; return 1; }
   say "${C_CYN}preflight:${C_RST} test-capturing system claude ($("$sysclaude" --version 2>/dev/null)) ..."
@@ -371,31 +370,12 @@ enumerate() {
 # ----------------------------------------------------------------------------- per-version
 write_status() { atomic_write "$1/status.json"; }
 
+# Apart from --registry, npm runs with its own settings (.npmrc, HTTPS_PROXY, …).
 do_install() {  # do_install VERSION VDIR
-  # Proxy: ~/.npmrc may pin a proxy (e.g. Clash :7890) that is slow/down here,
-  # making npm wait out its 300s fetch-timeout. When HTTPS_PROXY is set we force
-  # npm to use it; with a direct --registry mirror and no HTTPS_PROXY we bypass
-  # the stale .npmrc proxy; otherwise we leave npm's own config alone.
-  local px="${HTTPS_PROXY:-${https_proxy:-}}"
-  local args=( "$PKGNAME@$1" --prefix "$2" --cache "$NPM_CACHE"
-               --no-save --no-audit --no-fund --no-progress --loglevel warn )
-  [ -n "$REGISTRY" ] && args+=( --registry "$REGISTRY" )
-  if [ -n "$px" ]; then
-    npm install "${args[@]}" --proxy "$px" --https-proxy "$px" > "$2/install.log" 2>&1
-  elif [ -n "$REGISTRY" ]; then
-    npm_config_proxy= npm_config_https_proxy= npm install "${args[@]}" > "$2/install.log" 2>&1
-  else
-    npm install "${args[@]}" > "$2/install.log" 2>&1
-  fi
+  npm install "$PKGNAME@$1" --prefix "$2" --cache "$NPM_CACHE" ${REGISTRY:+--registry "$REGISTRY"} \
+    --no-save --no-audit --no-fund --no-progress --loglevel warn > "$2/install.log" 2>&1
 }
-
-# npm_reachable: fast check that npm can hit the registry with the proxy logic
-# do_install uses — catches the .npmrc-proxy-hang before installing 214 versions.
-npm_reachable() {
-  local px="${HTTPS_PROXY:-${https_proxy:-}}"
-  if [ -n "$px" ]; then npm view "$PKGNAME" version --proxy "$px" --https-proxy "$px" >/dev/null 2>&1
-  else npm view "$PKGNAME" version >/dev/null 2>&1; fi
-}
+npm_reachable() { npm view "$PKGNAME" version ${REGISTRY:+--registry "$REGISTRY"} >/dev/null 2>&1; }
 
 do_capture() {  # do_capture VDIR WRAPPER  (stdout -> full.json.tmp)
   ( cd "$WORKDIR" && "$CCWRAP" capture --full --main-inference --claude-bin "$2" --timeout "$CAP_TIMEOUT" \

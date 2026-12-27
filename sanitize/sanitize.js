@@ -37,12 +37,12 @@
       short digest of its group part: samples of one group keep one label.
    4. TLS: **pseudonymized, not dropped** (keeps the grouping structure;
       the UI never displays TLS by project decision):
-      - ja3 / ja4 / peetprint (6 distinct values each across the corpus =
-        6 stack groups) → stable group labels <ja3#1>…, numbered by first
+      - ja3 / ja4 / peetprint (few distinct values across the corpus; captures that
+        share one come from the same TLS stack) → stable group labels <ja3#1>…, numbered by first
         appearance in semver order; full.json tls.*, status.json top-level
         ja3/ja4, and manifest.tls_groups keys share one mapping.
       - clienthello_hex (raw ClientHello bytes; contains per-connection
-        client random / key shares — 217 captures, 217 distinct values)
+        client random / key shares, so every capture has another value)
         → <clienthello_hex>(N chars).
       - The raw-value → label mapping is stored in sanitize/.tls-map.json
         (gitignored, machine-local) so incremental captures keep stable

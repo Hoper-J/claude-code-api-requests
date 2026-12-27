@@ -102,8 +102,9 @@ TEST_BASH=/bin/bash capture/test/run.sh   # 用另一个 bash 运行（macOS 自
 
 ## 踩坑记录
 
-- **npm install 超时**：较新版本打包了 ~200MB 原生二进制（Bun），慢链路下首装要 ~400s。引擎默认 `--install-timeout` 为 1800（慢链路上出现过 1,300s 的安装，npm 自带的 fetch-timeout 仍兜住真正卡死的连接），并默认复用全局缓存（`~/.npm`，重装秒级）——默认走官方 registry，不需要镜像。
-- **中国大陆等访问官方 registry 缓慢的网络**：可加 `--registry <你的镜像>`（如 `https://registry.npmmirror.com`）加速安装，这是可选项，不影响抓到的语料。
+- **npm install 超时**：较新版本打包了 ~200MB 原生二进制（Bun），慢链路下首装可能要很多分钟，因此引擎默认 `--install-timeout` 为 1800 秒（npm 自带的 fetch-timeout 仍兜住真正卡死的连接），并默认复用全局缓存（`~/.npm`，重装秒级）。
+- **中国大陆等访问官方 registry 缓慢的网络**：可加 `--registry <你的镜像>`（如 `https://registry.npmmirror.com`）加速安装，这是可选项，不影响抓到的语料。`cycle.sh` 和 watcher 固定走官方 registry，因为镜像可能滞后。
+- **需要代理的网络**：脚本不改动你的网络设置。npm 按自己的配置走（`.npmrc`、`HTTPS_PROXY`），采集按 ccwrap 的 `official` profile 里的出口走，默认就是环境里的代理；想让每次采集都走同一条线路，就在那里设定。
 - **install 1s 就 EACCES**：`~/.npm` 有 root-owned 文件 → `sudo chown -R "$(id -u):$(id -g)" ~/.npm`。
 - **预检失败（"could not record /v1/messages"）**：单发试抓有时不稳定，setup 验证过就 `--skip-preflight` 跳过。
 - **相对 `--root`**：会被静默 mkdir 到错位置，`capture.sh` 已用绝对路径。
