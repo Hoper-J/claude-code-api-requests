@@ -22,16 +22,17 @@
       found to be a version change must not be claimed by a non-version annotation.
       (Items it found server-side or unstable are marked on the site automatically; the
       report lists them so they can be written up in findings.)
+   6. release dates — releases.json has one for every version.
 
    A candidate is "explained" when an annotation whose scope covers that row accounts for
    the item, or when the version's own attribution settled it — as the server's, as varying
    from capture to capture, or as the build's. --strict exits 1 on any unexplained candidate
-   or failed scope check (the CI gate); without it the exit code is always 0. --json prints
+   or failed check (the CI gate); without it the exit code is always 0. --json prints
    the full report. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { AXES, cmpV, axisChains } = require("./lib/corpus.js");
+const { AXES, cmpV, axisChains, readJSON } = require("./lib/corpus.js");
 const { diffItems, labelOf, matchItem } = require("./lib/items.js");
 const { VERDICTS, NON_VERSION, loadAnnotations, notesFor } = require("./lib/annotations.js");
 const { attributionOf } = require("./lib/attribution.js");
@@ -197,6 +198,11 @@ for (const axis of AXES) for (const r of rows[axis]) {
   }
 }
 
+/* ---------- 6. release dates ---------- */
+const released = readJSON(path.join(corpusDir, "releases.json")).released || {};
+const undated = versions.filter((v) => !/^\d{4}-\d\d-\d\dT/.test(released[v] || ""));
+if (undated.length) problems.push(`releases.json: no release date for ${undated.length > 6 ? undated.length + " versions" : undated.join(", ")} — site/scripts/merge-releases.js adds it from npm`);
+
 /* ---------- report ---------- */
 const group = (list) => {
   const g = new Map();
@@ -212,7 +218,7 @@ const report = {
 };
 if (flag("--json")) console.log(JSON.stringify(report, null, 1));
 else {
-  console.log(`audit-corpus: ${report.versions} versions · ${report.annotations} annotations · ${report.candidates} candidate items (${report.explained} explained, ${report.unexplained} unexplained) · ${problems.length} annotation problem(s)`);
+  console.log(`audit-corpus: ${report.versions} versions · ${report.annotations} annotations · ${report.candidates} candidate items (${report.explained} explained, ${report.unexplained} unexplained) · ${problems.length} problem(s)`);
   for (const r of report.unexplained_rows) {
     console.log(`  ${r.row}`);
     for (const it of r.items.slice(0, 8)) console.log(`      ${it.change.padEnd(7)} [${it.why}] ${it.item}`);

@@ -50,13 +50,14 @@ git clone https://github.com/Hoper-J/claude-code-api-requests && cd claude-code-
 | `./serve.sh [--no-open]`（`PORT=` 可改端口） | 一键本地预览 | [site/README.zh-CN.md](site/README.zh-CN.md) |
 | `capture/capture.sh …` | 抓取（**自动脱敏**），可用 flag：`--only`/`--force`/`--reclassify`/`--variant --model`/`--help` | [capture/README.zh-CN.md](capture/README.zh-CN.md) |
 | `capture/cycle.sh <version>… [--controls all\|canonical\|none]` | 每个版本一次采集周期：默认请求 + 变体，再加一份对照与一份重采，把每处变化分类为版本 / 服务端 / 不稳定 | [capture/README.zh-CN.md](capture/README.zh-CN.md#每个版本一次周期cyclesh) |
-| `capture/watch-versions.sh [--push\|--install-launchd]` | 轮询 npm 新版本：抓取→脱敏→刷新 changelog 快照→重建数据与离线产物 | [capture/README.zh-CN.md](capture/README.zh-CN.md) |
+| `capture/watch-versions.sh [--push\|--install-launchd]` | 轮询 npm 新版本：抓取→脱敏→刷新发布日期与 changelog 快照→重建数据与离线产物 | [capture/README.zh-CN.md](capture/README.zh-CN.md) |
 | `capture/test/run.sh [scenario…]` | 抓取脚本流程控制的离线测试（不需要账号，不发送任何内容），CI 会运行 | [capture/README.zh-CN.md](capture/README.zh-CN.md#测试) |
 | `node sanitize/sanitize.js [--check]` | 脱敏，`--check` 只检不改 | [sanitize/README.zh-CN.md](sanitize/README.zh-CN.md) |
 | `node site/scripts/build-data.js corpus [--emit-json site/public/data]` | 语料 → `data.js` + 静态 JSON API，自带 PII 检测 | [site/README.zh-CN.md](site/README.zh-CN.md) |
 | `node site/scripts/audit-corpus.js [--strict\|--json]` | 找出形似服务端灰度或逐次采集开关、而非版本变化的差异，并与 `corpus/annotations.json` 核对 | [corpus/SCHEMA.zh-CN.md](corpus/SCHEMA.zh-CN.md#annotationsjson--不属于版本变化的-delta) |
 | `node site/scripts/build-changelog.js` | 官方 changelog 快照 → `changelog-data.js` | [corpus/changelog/README.zh-CN.md](corpus/changelog/README.zh-CN.md) |
 | `node site/scripts/merge-changelog.js <upstream.md> [--dry-run\|--json]` | 把拉取的上游 CHANGELOG.md 合并进快照（被截断或裁剪的拉取结果不会丢掉小节） | [corpus/changelog/README.zh-CN.md](corpus/changelog/README.zh-CN.md) |
+| `node site/scripts/merge-releases.js <npm-time.json> [--dry-run\|--json]` | npm 发布时间 → 语料中各版本的发布日期，时间线按它分组 | [corpus/SCHEMA.zh-CN.md](corpus/SCHEMA.zh-CN.md#releasesjson--发布日期) |
 | `node site/scripts/build-changelog-zh.js [--status\|--missing\|--check\|--apply\|--apply-list]` | 中文译文管线（agent 接口） | [site/i18n/README.zh-CN.md](site/i18n/README.zh-CN.md) |
 | `node site/scripts/build-offline.js` | 离线阅读界面 `claude-code-api-requests-offline.html` | [site/vendor/README.zh-CN.md](site/vendor/README.zh-CN.md) |
 | `node site/scripts/build-feed.js` | 由构建产物生成 Atom 订阅 `feed.xml` / `feed.zh-CN.xml`（最后运行） | [site/README.zh-CN.md](site/README.zh-CN.md) |

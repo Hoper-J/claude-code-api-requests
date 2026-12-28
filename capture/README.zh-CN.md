@@ -70,8 +70,8 @@ capture/cycle.sh 2.1.322 --controls none        # 只采样本
 ## 查看新版本（watch-versions）
 
 ```bash
-capture/watch-versions.sh                      # 单次轮询:对 npm 有而语料没有的版本、以及周期尚未完成的版本运行 cycle.sh→脱敏→刷新官方 changelog 快照→重建 data.js + changelog 数据
-capture/watch-versions.sh --push               # 追加 git commit + push(含 changelog 快照;未配置 remote 时自动跳过)
+capture/watch-versions.sh                      # 单次轮询:对 npm 有而语料没有的版本、以及周期尚未完成的版本运行 cycle.sh→脱敏→刷新发布日期与官方 changelog 快照→重建 data.js + changelog 数据
+capture/watch-versions.sh --push               # 追加 git commit + push(含发布日期与 changelog 快照;未配置 remote 时自动跳过)
 capture/watch-versions.sh --install-launchd    # 生成 ~/Library/LaunchAgents 的 plist(默认每小时，只采集；加 --push 才会连提交带推送)
 launchctl load ~/Library/LaunchAgents/com.lineage.watch-versions.plist    # 启用定时
 ```

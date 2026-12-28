@@ -67,6 +67,15 @@ Claude Code 发给 `/v1/messages` 的真实 payload:
 }
 ```
 
+## `releases.json` —— 发布日期
+语料中每个版本在 npm 上的发布时间（UTC）。它说明版本何时发布；何时采集见该版本 `status.json` 的 `captured_at`。站点的时间线按它分组。
+
+```jsonc
+{ "schema_version": 1, "package": "@anthropic-ai/claude-code",
+  "released": { "2.0.0": "2025-09-29T14:41:14.895Z", … } }
+```
+`capture/watch-versions.sh` 会自动更新它。手动采集版本之后：`npm view @anthropic-ai/claude-code time --json > /tmp/npm-time.json && node site/scripts/merge-releases.js /tmp/npm-time.json`。
+
 ## 模型变体（overlay，非新版本）
 
 某个版本可以有非默认模型的"变体"样本，挂在该版本下、**不进版本轴**:

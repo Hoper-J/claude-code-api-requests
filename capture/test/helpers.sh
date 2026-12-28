@@ -19,7 +19,10 @@ new_repo() {
   LOCK="$E/corpus/_cache/watch.lock"
   forget
 }
-on_npm() { printf '%s\n' "$@" | jq -R . | jq -s . > "$STUB/npm.json"; }
+on_npm() { # <version…>   what npm lists, every version released on the same day
+  printf '%s\n' "$@" | jq -R . | jq -s . > "$STUB/npm.json"
+  jq 'map({ (.): "2026-01-02T03:04:05.678Z" }) | add' "$STUB/npm.json" > "$STUB/npm-time.json"
+}
 
 cycle()   { ( cd "$E" && bash capture/cycle.sh "$@" ) >> "$E/log" 2>&1; }
 watcher() { ( cd "$E" && bash capture/watch-versions.sh "$@" ) >> "$E/log" 2>&1; }

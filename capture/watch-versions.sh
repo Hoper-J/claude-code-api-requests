@@ -1,14 +1,15 @@
 #!/bin/bash
 # Poll npm for new Claude Code 2.x releases; run a capture cycle (capture/cycle.sh)
 # on those missing from the corpus and on those whose earlier cycle never completed,
-# refresh the official changelog snapshot (corpus/changelog/), and rebuild the site
-# data (data.js + changelog artifacts). Designed for launchd/cron: quiet and cheap
-# when there is nothing to do.
+# refresh the release dates (corpus/releases.json) and the official changelog snapshot
+# (corpus/changelog/), and rebuild the site data (data.js + changelog artifacts).
+# Designed for launchd/cron: quiet and cheap when there is nothing to do.
 #
 # Usage:
 #   capture/watch-versions.sh                     # one poll/update cycle
 #   capture/watch-versions.sh --push              # also commit corpus (versions +
-#                                                 # manifest + changelog snapshot) + push
+#                                                 # manifest + release dates + changelog
+#                                                 # snapshot) + push
 #                                                 # (skipped unless a git remote exists)
 #   capture/watch-versions.sh --install-launchd [seconds] [--push]
 #       Generate ~/Library/LaunchAgents/com.lineage.watch-versions.plist
@@ -128,6 +129,13 @@ GOT="$(find "$CORPUS/versions" \( -name full.json -o -name attribution.json -o -
   | sed -E 's#.*/versions/([^/]+)/.*#\1#' | sort -uV | xargs)"
 [ -n "$GOT" ] || exit "$rc"
 
+# ---- release dates: npm's publish times, by which the site groups its timeline ----
+# Non-fatal: a version without one is shown with its neighbour until a later run gets it.
+if ! { npm view "$PKG" time --json --registry https://registry.npmjs.org > "$CACHE/npm-time.json" 2>>"$LOG" \
+       && node "$PROJ/site/scripts/merge-releases.js" "$CACHE/npm-time.json" "$CORPUS" >>"$LOG" 2>&1; }; then
+  say "release dates not refreshed — see $LOG"
+fi
+
 # ---- rebuild local site data (Pages rebuilds its own at deploy time) ----
 if ! node "$PROJ/site/scripts/build-data.js" "$CORPUS" >>"$LOG" 2>&1; then
   say "data rebuild FAILED — see $LOG"
@@ -165,7 +173,7 @@ fi
 # ---- optional commit + push (pre-commit hook re-checks PII) ----
 if [ "$PUSH" = 1 ]; then
   if git -C "$PROJ" remote | grep -q .; then
-    git -C "$PROJ" add corpus/versions corpus/manifest.json corpus/changelog/CHANGELOG.md
+    git -C "$PROJ" add corpus/versions corpus/manifest.json corpus/releases.json corpus/changelog/CHANGELOG.md
     [ "$OFFLINE_OK" = 1 ] && git -C "$PROJ" add claude-code-api-requests-offline.html
     if git -C "$PROJ" commit -m "corpus: add $GOT" >>"$LOG" 2>&1; then
       git -C "$PROJ" push >>"$LOG" 2>&1 && say "pushed: corpus: add $GOT" \

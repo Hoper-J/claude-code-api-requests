@@ -70,8 +70,8 @@ A single capture cannot tell a version change from a server-side one: the same b
 ## Watching for new versions (watch-versions)
 
 ```bash
-capture/watch-versions.sh                      # single poll: run cycle.sh on the versions npm has and the corpus lacks, and on those whose cycle is unfinished → sanitize → refresh official changelog snapshot → rebuild data.js + changelog data
-capture/watch-versions.sh --push               # also git commit + push (incl. changelog snapshot; auto-skips if no remote is configured)
+capture/watch-versions.sh                      # single poll: run cycle.sh on the versions npm has and the corpus lacks, and on those whose cycle is unfinished → sanitize → refresh release dates + official changelog snapshot → rebuild data.js + changelog data
+capture/watch-versions.sh --push               # also git commit + push (incl. release dates and changelog snapshot; auto-skips if no remote is configured)
 capture/watch-versions.sh --install-launchd    # generate a ~/Library/LaunchAgents plist (hourly by default; captures only — add --push to have it commit and push too)
 launchctl load ~/Library/LaunchAgents/com.lineage.watch-versions.plist    # enable the schedule
 ```

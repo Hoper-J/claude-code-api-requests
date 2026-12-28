@@ -67,6 +67,15 @@ Filtering: `is_main_inference==true` is a real request; `is_quota_probe==true` i
 }
 ```
 
+## `releases.json` — release dates
+npm's publish time of every version in the corpus (UTC). It says when a version came out; when it was captured is `captured_at` in its `status.json`. The site groups its timeline by it.
+
+```jsonc
+{ "schema_version": 1, "package": "@anthropic-ai/claude-code",
+  "released": { "2.0.0": "2025-09-29T14:41:14.895Z", … } }
+```
+`capture/watch-versions.sh` keeps it up to date. After capturing a version by hand: `npm view @anthropic-ai/claude-code time --json > /tmp/npm-time.json && node site/scripts/merge-releases.js /tmp/npm-time.json`.
+
 ## Model variants (overlay, not a new version)
 
 A version can have a non-default-model "variant" sample, attached under that version and **not on the version axis**:

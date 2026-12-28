@@ -57,7 +57,7 @@ mkdir "$W/bin"
 ln -s "$SH" "$W/bin/bash"
 printf '#!/bin/sh\nexit 0\n' > "$W/bin/sleep"
 printf '#!/bin/sh\nexit 22\n' > "$W/bin/curl"
-printf '#!/bin/sh\n[ ! -f "$STUB/npm-down" ] || exit 1\ncat "$STUB/npm.json"\n' > "$W/bin/npm"
+printf '#!/bin/sh\n[ ! -f "$STUB/npm-down" ] || exit 1\ncase " $* " in *" time "*) cat "$STUB/npm-time.json" ;; *) cat "$STUB/npm.json" ;; esac\n' > "$W/bin/npm"
 chmod +x "$W/bin/sleep" "$W/bin/curl" "$W/bin/npm"
 export PATH="$W/bin:$PATH"
 

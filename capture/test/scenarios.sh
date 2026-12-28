@@ -182,6 +182,8 @@ variant_keeps_failing() { # everything but one pinned model can be captured
   watcher; rc=$?
   check "exit 1, but what was captured is in the rebuilt site data" \
     '[ $rc = 1 ] && logged "data.js rebuilt: 2.1.333" && grep -q "2.1.333" "$E/site/public/data.js" && [ "$(captured "^build-offline")" = 1 ]'
+  check "the release dates of the versions in the corpus are stored, and of no other" \
+    '[ "$(jq -c ".released | keys" "$E/corpus/releases.json")" = "[\"2.1.332\",\"2.1.333\"]" ]'
   forget; : > "$E/log"; watcher; rc=$?
   check "the next run tries that one only and rebuilds nothing" '[ $rc = 1 ] && [ "$(captured "^variant 2.1.333 $FABLE")" = 3 ] && [ "$(captured "^throwaway")" = 1 ] && [ "$(captured .)" = 4 ]'
   rm "$STUB/fail-2.1.333-variant-$FABLE"; watcher; rc=$?
@@ -198,9 +200,9 @@ outage() { # nothing can be captured for a while, seven versions pile up
   for n in 3 4 5 6 7 8 9; do touch "$STUB/fail-2.1.33$n-default"; done
   watcher; rc=$?
   check "captures fail: a run costs the newest five versions, not all" '[ $rc = 1 ] && [ "$(captured "^default")" = 15 ] && logged "in later runs: 2.1.333 2.1.334"'
-  rm "$STUB"/fail-*; watcher; watcher; watcher; rc=$?
-  check "afterwards the backlog drains, every version compared with the one before" \
-    '[ $rc = 0 ] && [ -z "$(unfinished)" ] && complete 2.1.333 && [ "$(attribution 2.1.335 .axes.sonnet.prev)" = "\"2.1.334\"" ]'
+  rm "$STUB"/fail-* "$STUB/npm-time.json"; watcher; watcher; watcher; rc=$?
+  check "afterwards the backlog drains, every version compared with the one before; missing release dates don't stop it" \
+    '[ $rc = 0 ] && logged "release dates not refreshed" && [ -z "$(unfinished)" ] && complete 2.1.333 && [ "$(attribution 2.1.335 .axes.sonnet.prev)" = "\"2.1.334\"" ]'
 }
 
 sanitize_fails_in_watcher() { # sanitize fails while the watcher runs
