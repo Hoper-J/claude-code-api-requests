@@ -10,15 +10,16 @@
 #   capture/watch-versions.sh --push              # also commit corpus (versions +
 #                                                 # manifest + changelog snapshot) + push
 #                                                 # (skipped unless a git remote exists)
-#   capture/watch-versions.sh --install-launchd [seconds]
+#   capture/watch-versions.sh --install-launchd [seconds] [--push]
 #       Generate ~/Library/LaunchAgents/com.lineage.watch-versions.plist
-#       (default interval 3600s) and print the enable/disable commands.
+#       (default interval 3600s) and print the enable/disable commands. The job
+#       captures and rebuilds; it commits and pushes only when --push is given here.
 #       Activation is left to you — it schedules real API captures.
 #       Elsewhere, run this script from cron with ccwrap, node, npm and jq on its PATH.
 #
 # Exit codes: 0 = nothing new / updated OK / another run in progress;
 #             1 = a cycle is still incomplete (what it did capture is rebuilt), a rebuild or
-#                 sanitize failed, or a leftover lock needs a look.
+#                 sanitize failed, or a leftover lock needs a look; 2 = bad usage.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -34,7 +35,14 @@ say() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
 
 # ---- --install-launchd: emit a per-machine plist (absolute paths stay local) ----
 if [ "${1:-}" = "--install-launchd" ]; then
-  INTERVAL="${2:-3600}"
+  INTERVAL=3600; ARG=""; DOES="captures only"
+  for a in "${@:2}"; do
+    case "$a" in
+      --push) ARG=$'\n    <string>--push</string>'; DOES="commits and pushes too" ;;
+      ''|*[!0-9]*) echo "usage: capture/watch-versions.sh --install-launchd [seconds] [--push]" >&2; exit 2 ;;
+      *) INTERVAL="$a" ;;
+    esac
+  done
   PLIST="$HOME/Library/LaunchAgents/com.lineage.watch-versions.plist"
   mkdir -p "$HOME/Library/LaunchAgents"
   cat > "$PLIST" <<EOF
@@ -44,8 +52,7 @@ if [ "${1:-}" = "--install-launchd" ]; then
   <key>Label</key><string>com.lineage.watch-versions</string>
   <key>ProgramArguments</key><array>
     <string>/bin/bash</string>
-    <string>$HERE/watch-versions.sh</string>
-    <string>--push</string>
+    <string>$HERE/watch-versions.sh</string>$ARG
   </array>
   <key>StartInterval</key><integer>$INTERVAL</integer>
   <key>StandardOutPath</key><string>$LOG</string>
@@ -55,7 +62,7 @@ if [ "${1:-}" = "--install-launchd" ]; then
   </dict>
 </dict></plist>
 EOF
-  echo "wrote $PLIST (interval ${INTERVAL}s, runs with --push)"
+  echo "wrote $PLIST (interval ${INTERVAL}s, $DOES)"
   echo "enable:  launchctl load \"$PLIST\""
   echo "disable: launchctl unload \"$PLIST\""
   exit 0

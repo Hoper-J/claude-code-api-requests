@@ -203,6 +203,17 @@ sanitize_fails_in_watcher() { # sanitize fails while the watcher runs
   check "exit 1, nothing is rebuilt" '[ $rc = 1 ] && [ "$(captured "^build")" = 0 ] && [ ! -e "$E/site/public/data.js" ]'
 }
 
+launchd_job() { # the schedule that --install-launchd writes
+  new_repo; export HOME="$E/home"
+  job="$HOME/Library/LaunchAgents/com.lineage.watch-versions.plist"
+  watcher --install-launchd; rc=$?
+  check "an hourly job that does not push" '[ $rc = 0 ] && grep -q "<integer>3600</integer>" "$job" && grep -q "watch-versions.sh</string>" "$job" && ! grep -q -- --push "$job"'
+  watcher --install-launchd 900 --push; rc=$?
+  check "it does when asked to, and the interval can be set" '[ $rc = 0 ] && grep -q "<integer>900</integer>" "$job" && grep -q "<string>--push</string>" "$job"'
+  watcher --install-launchd hourly; rc=$?
+  check "exit 2 for anything else; nothing is captured" '[ $rc = 2 ] && nothing_captured'
+}
+
 # ==== capture.sh itself, in front of a stand-in for the engine ====
 
 # real_capture <options…>   the real capture.sh; $E/args and $E/env show what the engine was given
