@@ -102,6 +102,7 @@ function resolveCapture(v, version){
     context_management: v.context_management || null, usage: v.usage || null,
     system: (v.blocks || []).map(id => ({ text: DATA.BLOCKS[id] })),
     tools: (v.tools || []).map(id => DATA.TOOLDEFS[id]),
+    tool_fields: DATA.TOOLFIELDS[v.tool_fields] || {},
     messages: v.messagesId != null ? (DATA.MESSAGES[v.messagesId] || []) : [],
     msg_shape: v.msg_shape || null,
     mcp_connecting: v.mcp_connecting || false,
@@ -143,6 +144,23 @@ function getDetail(version){
 }
 function prevOf(version){ const k=semverKey(version); const ok=DATA.INDEX.filter(x=>x.result==="ok"); const sorted=[...ok].sort((a,b)=>semverKey(a.version)<semverKey(b.version)?-1:1); const i=sorted.findIndex(x=>semverKey(x.version)>=k); return i>0?sorted[i-1].version:null; }
 function neighbors(version){ const sorted=[...DATA.INDEX].sort((a,b)=>semverKey(a.version)<semverKey(b.version)?-1:1); const i=sorted.findIndex(x=>x.version===version); return { prev:i>0?sorted[i-1].version:null, next:i<sorted.length-1?sorted[i+1].version:null }; }
+/* { tool: { field: value } } of one or two captures -> rows { field, tools, from, to }, tools that
+   agree sharing a row. With one capture, `to` is its value. */
+function toolFieldRows(a, b) {
+  const rows = new Map();
+  const both = b ? a.tools.filter(x => b.tools.some(y => y.name === x.name)) : a.tools;
+  for (const { name } of both) {
+    const x = a.tool_fields[name] || {}, y = b ? b.tool_fields[name] || {} : x;
+    for (const field of new Set([...Object.keys(x), ...Object.keys(y)])) {
+      const from = JSON.stringify(x[field]), to = JSON.stringify(y[field]);
+      if (b && from === to) continue;
+      const key = [field, from, to].join("|");
+      if (!rows.has(key)) rows.set(key, { field, tools:[], from, to });
+      rows.get(key).tools.push(name);
+    }
+  }
+  return [...rows.values()];
+}
 /* Model-family axes: derived from LENSES so the build script's family table
    stays the single source of truth. Viewing a family's pinned sample makes
    every cross-version action (prev/next, what-changed, diff) walk that axis. */
@@ -349,7 +367,7 @@ function TimelineRow({ row, t, go, last }) {
             : <span style={{ display:"inline-flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                 {li && li.handover && <span title={t.lens.handoverTitle}><Badge tone="accent" mono>{li.handover.from} → {li.handover.to}</Badge></span>}
                 {li && li.sourceSwitch && <span title={t.lens.pinnedTitle}><Badge tone="neutral">{t.lens.pinned}</Badge></span>}
-                <span style={{ opacity: noteKind(row) === "all" ? 0.5 : 1 }}><DeltaSummary delta={row.delta} labels={t.delta} /></span>
+                <DeltaSummary delta={row.delta} labels={t.delta} muted={row.notes_whole} />
                 {noteKind(row) && (
                   <button onClick={()=>go(rowTarget)}
                     title={[t.notes.tip[noteKind(row)], ...row.notes.map(id => "• " + noteTitle(id, t))].join("\n")}
@@ -396,15 +414,8 @@ function TimelineRow({ row, t, go, last }) {
 }
 
 /* ---------- What changed (explorer, unified) ---------- */
-function deltaHasChange(d){
-  if(!d) return false;
-  const arr=["tools_added","tools_removed","tools_modified","betas_added","betas_removed","reminders_added","reminders_removed","reminders_moved","system_sections_added","system_sections_removed","body_keys_added","body_keys_removed"];
-  if(arr.some(k=>(d[k]||[]).length)) return true;
-  if(d.probe_changed||d.model_changed||d.max_tokens_changed||d.effort_changed||d.fallbacks_changed||d.thinking_changed||d.regime_changed||d.temperature_changed||d.stream_changed||d.context_management_changed||d.diagnostics_changed) return true;
-  if(d.system_chars_delta||d.system_blocks_changed||d.reminder_blocks_changed) return true;
-  if(d.context_body_changed) return true;
-  return false;
-}
+// A delta has a key only for what changed.
+const deltaHasChange = (d) => !!d && Object.keys(d).length > 0;
 function WhatChanged({ delta, t, version, go, pair }) {
   if (!delta) return <span style={{ fontFamily:"var(--font-editorial)", fontSize:"var(--t-h3)", color:"var(--text-faint)" }}>{t.delta.first}</span>;
   const fromV = pair ? pair.from : prevOf(version);
@@ -424,11 +435,13 @@ function WhatChanged({ delta, t, version, go, pair }) {
     { label:t.removed,      tone:"del", strike:true,  items:delta.tools_removed,  focus:"tools" },
     { label:`${t.added} · ${t.delta.context}`,   tone:"add", strike:false, items:(delta.reminders_added||[]).map(rn),   focus:"context" },
     { label:`${t.removed} · ${t.delta.context}`, tone:"del", strike:true,  items:(delta.reminders_removed||[]).map(rn), focus:"context" },
+    { label:`${t.modifiedLabel} · ${t.delta.context}`, tone:"mod", strike:false, items:(delta.context_changed||[]).map(rn), focus:"context" },
     // A reminder that survives but relocates (e.g. the date leaving the first user turn for the
     // mid-turn Environment block in 2.1.266) is a change in its own right — never fold it into "unchanged".
     { label:`${t.movedLabel} · ${t.delta.context}`, tone:"mod", strike:false, items:(delta.reminders_moved||[]).map(m=>`${rn(m.kind)} ${m.from} → ${m.to}`), focus:"context" },
     { label:`${t.added} · ${t.systemPrompt}`,   tone:"add", strike:false, items:delta.system_sections_added,   focus:"system" },
     { label:`${t.removed} · ${t.systemPrompt}`, tone:"del", strike:true,  items:delta.system_sections_removed, focus:"system" },
+    { label:`${t.modifiedLabel} · ${t.systemPrompt}`, tone:"mod", strike:false, items:(delta.system_sections_changed||[]).map(h=>h||t.delta.preamble), focus:"system" },
     { label:`${t.added} · beta`,   tone:"brand", strike:false, items:delta.betas_added,   focus:"beta" },
     { label:`${t.removed} · beta`, tone:"del",   strike:true,  items:delta.betas_removed, focus:"beta" },
   ].filter(g => g.items && g.items.length);
@@ -437,6 +450,10 @@ function WhatChanged({ delta, t, version, go, pair }) {
   const meta = [];
   if (delta.system_chars_delta) meta.push(`${t.systemPrompt} ${delta.system_chars_delta>0?"+":""}${delta.system_chars_delta.toLocaleString("en-US")} ${t.delta.chars}`);
   if (delta.system_blocks_changed) meta.push(`${t.delta.systemBlocks} ${delta.system_blocks_changed.from} → ${delta.system_blocks_changed.to}`);
+  (delta.billing_fields_added||[]).forEach(f=>meta.push(`${t.delta.billing} +${f}`));
+  (delta.billing_fields_removed||[]).forEach(f=>meta.push(`${t.delta.billing} −${f}`));
+  (delta.tool_fields_changed||[]).forEach(({ field, tools })=>meta.push(tools.length===1 ? `${tools[0]}.${field}` : `${t.delta.toolField(field, tools.length)} (${tools.join(", ")})`));
+  if (delta.messages_changed) meta.push(`${t.delta.layout} ${delta.messages_changed.from} → ${delta.messages_changed.to}`);
   if (delta.reminder_blocks_changed) meta.push(`${t.delta.reminderBlocks} ${delta.reminder_blocks_changed.from} → ${delta.reminder_blocks_changed.to}`);
   if ((delta.body_keys_added||[]).length) meta.push(`body +${delta.body_keys_added.join(" +")}`);
   if ((delta.body_keys_removed||[]).length) meta.push(`body −${delta.body_keys_removed.join(" −")}`);
@@ -448,12 +465,10 @@ function WhatChanged({ delta, t, version, go, pair }) {
   if (delta.regime_changed) meta.push(`regime ${delta.regime_changed.from} → ${delta.regime_changed.to}`);
   if (delta.temperature_changed) meta.push(`temperature ${delta.temperature_changed.from!=null?delta.temperature_changed.from:"—"} → ${delta.temperature_changed.to!=null?delta.temperature_changed.to:"—"}`);
   if (delta.stream_changed) meta.push(`stream ${delta.stream_changed.from!=null?delta.stream_changed.from:"—"} → ${delta.stream_changed.to!=null?delta.stream_changed.to:"—"}`);
-  // Uncounted (boolean) changes use modifiedLabel — t.delta.modified carries the
-  // zh measure word ("个修改") and reads broken without a number in front.
   if (delta.context_management_changed) meta.push(`context_management ${delta.context_management_changed.from?"~":"— →"} ${delta.context_management_changed.to?(delta.context_management_changed.from?t.modifiedLabel:"set"):"—"}`);
   if (delta.diagnostics_changed) meta.push(`diagnostics ${delta.diagnostics_changed.from!=null?t.modifiedLabel:"— → set"}`);
   if (delta.probe_changed) meta.push(`${t.probe} ${delta.probe_changed.from} → ${delta.probe_changed.to}`);
-  if (delta.context_body_changed && !(delta.reminders_added||[]).length && !(delta.reminders_removed||[]).length && !(delta.reminders_moved||[]).length) meta.push(`${t.injectedContext} ~ ${t.modifiedLabel}`);
+  (delta.other_changed||[]).forEach(s=>meta.push(s));
 
   if (!groups.length && !meta.length) return <span style={{ fontFamily:"var(--font-editorial)", fontSize:"var(--t-h3)", color:"var(--text-faint)" }}>{t.delta.noChange}</span>;
 
@@ -795,16 +810,20 @@ function variantDelta(a, b){
   const aS=new Set(secs(a.system)), bSecs=secs(b.system), bS=new Set(bSecs);
   const ssa=bSecs.filter(x=>!aS.has(x)); if(ssa.length)d.system_sections_added=ssa;
   const ssr=[...aS].filter(x=>!bS.has(x)); if(ssr.length)d.system_sections_removed=ssr;
+  // Without the billing header, whose values belong to the single request (see build-data).
+  const prompt=(x)=>({ system:(x.system||[]).filter(s=>!/^x-anthropic-billing-header:/.test(s.text)) });
+  const pa=prompt(a), pb=prompt(b), chars=(x)=>x.system.reduce((n,s)=>n+s.text.length,0);
+  const ssc=sectionDiff(systemTextOf(pa),systemTextOf(pb)).filter(s=>s.status==="modified").map(s=>s.title==="(preamble)"?"":"# "+s.title); if(ssc.length)d.system_sections_changed=ssc;
   if(rd.blocksChanged)d.reminder_blocks_changed=rd.blocksChanged;
-  // Without the billing header's cc_exact_input field, which some requests of a build carry and others don't (see build-data).
-  const chars=(s)=>(s||[]).reduce((n,x)=>n+x.text.replace(/^(x-anthropic-billing-header:.*?) cc_exact_input=true;/,"$1").length,0);
-  const sc=chars(b.system)-chars(a.system); if(sc)d.system_chars_delta=sc;
+  const sc=chars(pb)-chars(pa); if(sc)d.system_chars_delta=sc;
+  const tf=new Map(); toolFieldRows(a,b).forEach(r=>tf.set(r.field,[...(tf.get(r.field)||[]),...r.tools])); if(tf.size)d.tool_fields_changed=[...tf].map(([field,tools])=>({ field, tools }));
   if(a.model!==b.model)d.model_changed={from:a.model,to:b.model};
   if(a.max_tokens!==b.max_tokens)d.max_tokens_changed={from:a.max_tokens,to:b.max_tokens};
   if((a.effort||null)!==(b.effort||null))d.effort_changed={from:a.effort||null,to:b.effort||null};
   if(JSON.stringify(a.thinking||null)!==JSON.stringify(b.thinking||null))d.thinking_changed={from:a.thinking?a.thinking.type:null,to:b.thinking?b.thinking.type:null};
   if(JSON.stringify(a.fallbacks||null)!==JSON.stringify(b.fallbacks||null))d.fallbacks_changed={from:a.fallbacks||null,to:b.fallbacks||null};
-  if(!rd.added.length&&!rd.removed.length&&!rd.moved.length&&messagesTextOf(a)!==messagesTextOf(b))d.context_body_changed=true;
+  const xp=(a.msg_shape||{}).parts||{}, yp=(b.msg_shape||{}).parts||{};
+  const cx=Object.keys(yp).filter(k=>k in xp&&xp[k]!==yp[k]); if(cx.length)d.context_changed=cx;
   return d;
 }
 function ModelAxisPanel({ variant, base, t, go, version }){
@@ -832,7 +851,7 @@ function downloadCapture(detail, version, variantId){
     ...(detail.metadata ? { metadata: detail.metadata } : {}),
     ...(detail.fallbacks ? { fallbacks: detail.fallbacks } : {}),
     system: detail.system.map(b => ({ type:"text", text: b.text })),
-    tools: detail.tools.map(tl => ({ name: tl.name, description: tl.description, input_schema: tl.schema })),
+    tools: detail.tools.map(tl => ({ name: tl.name, description: tl.description, input_schema: tl.schema, ...(detail.tool_fields[tl.name] || {}) })),
     messages: detail.messages.map(m => ({ role: m.role, content: m.content.map(c => ({ type:"text", text: c.text, ...(c.cache ? { cache_control: c.cache } : {}) })) })),
   };
   const payload = {
@@ -880,10 +899,10 @@ function BackBar({ t, go, prev, next, prevRoute, nextRoute, backRoute, homeLens 
 function KVTable({ rows, keyWidth = "180px", style }) {
   return (
     <div style={{ border:"1px solid var(--line-hairline)", borderRadius:"var(--radius-3)", overflow:"hidden", ...style }}>
-      {rows.map(([k,v],i)=>(
-        <div key={k} style={{ display:"grid", gridTemplateColumns:`${keyWidth} 1fr`, borderTop: i?"1px solid var(--line-faint)":"none" }}>
+      {rows.map(([k,v,note],i)=>(
+        <div key={i} style={{ display:"grid", gridTemplateColumns:`${keyWidth} 1fr`, borderTop: i?"1px solid var(--line-faint)":"none" }}>
           <div style={{ padding:"10px 14px", background:"var(--surface-well)", fontFamily:"var(--font-mono)", fontSize:"var(--t-code-sm)", color:"var(--text-muted)", minWidth:0, overflowWrap:"anywhere", borderRight:"1px solid var(--line-faint)" }}>{k}</div>
-          <div style={{ padding:"10px 14px", fontFamily:"var(--font-mono)", fontSize:"var(--t-code-sm)", color:"var(--text-strong)", minWidth:0, overflowWrap:"anywhere" }}>{typeof v === "number" ? v.toLocaleString("en-US") : v}</div>
+          <div style={{ padding:"10px 14px", fontFamily:"var(--font-mono)", fontSize:"var(--t-code-sm)", color:"var(--text-strong)", minWidth:0, overflowWrap:"anywhere" }}>{typeof v === "number" ? v.toLocaleString("en-US") : v}{note && <div style={{ marginTop:3, color:"var(--text-faint)" }}>{note}</div>}</div>
         </div>
       ))}
     </div>
@@ -903,6 +922,8 @@ function RequestPanel({ t, detail }) {
     ["thinking", detail.thinking ? JSON.stringify(detail.thinking) : "—"],
     ...(detail.fallbacks ? [["fallbacks", JSON.stringify(detail.fallbacks)]] : []),
     ["diagnostics", detail.diagnostics ? JSON.stringify(detail.diagnostics) : "—"],
+    // one row per field and value; the names say which tools carry it
+    ...toolFieldRows(detail).map(r => [`tools[].${r.field}`, r.to, r.tools.join(", ")]),
   ];
   return (
     <div>
@@ -1268,8 +1289,8 @@ function CompareView({ t, locale, from, to, go, focus }) {
     return ()=>clearTimeout(timer);
   }, [focus, from, to]);
 
-  const { rows, sections, adds, dels, tools, betaAdded, betaRemoved, maxChange, modelChange, fbChange, thinkingChange, effortChange, tempChange, streamChange, cmChange, diagChange, ctx } = React.useMemo(()=>{
-    if(!valid) return { rows:[], sections:[], adds:0, dels:0, tools:[], betaAdded:[], betaRemoved:[], maxChange:null, modelChange:null, fbChange:null, thinkingChange:null, effortChange:null, tempChange:null, streamChange:null, cmChange:null, diagChange:null, ctx:null };
+  const { rows, sections, adds, dels, tools, betaAdded, betaRemoved, maxChange, modelChange, fbChange, thinkingChange, effortChange, tempChange, streamChange, cmChange, diagChange, toolFields, ctx } = React.useMemo(()=>{
+    if(!valid) return { rows:[], sections:[], adds:0, dels:0, tools:[], betaAdded:[], betaRemoved:[], maxChange:null, modelChange:null, fbChange:null, thinkingChange:null, effortChange:null, tempChange:null, streamChange:null, cmChange:null, diagChange:null, toolFields:[], ctx:null };
     const raw = lineDiff(systemTextOf(a).split("\n"), systemTextOf(b).split("\n"));
     const pB=new Set(a.betas||[]), cB=new Set(b.betas||[]);
     const sa=a.msg_shape, sb=b.msg_shape;
@@ -1300,13 +1321,14 @@ function CompareView({ t, locale, from, to, go, focus }) {
       streamChange: JSON.stringify(a.stream??null)!==JSON.stringify(b.stream??null) ? { from:a.stream??null, to:b.stream??null } : null,
       cmChange: JSON.stringify(a.context_management||null)!==JSON.stringify(b.context_management||null) ? { from:a.context_management||null, to:b.context_management||null } : null,
       diagChange: JSON.stringify(a.diagnostics||null)!==JSON.stringify(b.diagnostics||null) ? { from:a.diagnostics||null, to:b.diagnostics||null } : null,
+      toolFields: toolFieldRows(a, b),
       ctx,
     };
   }, [from, to]);
 
   const noSystemChange = valid && adds===0 && dels===0;
   const noToolChange = valid && tools.all.length===0;
-  const noBetaChange = valid && !(betaAdded.length || betaRemoved.length || maxChange || modelChange || fbChange || thinkingChange || effortChange || tempChange || streamChange || cmChange || diagChange);
+  const noBetaChange = valid && !(betaAdded.length || betaRemoved.length || maxChange || modelChange || fbChange || thinkingChange || effortChange || tempChange || streamChange || cmChange || diagChange || toolFields.length);
   const noCtxChange = valid && !(ctx && (ctx.added.length || ctx.removed.length || ctx.moved.length || ctx.probeChanged || ctx.blockChanged || ctx.reminderBlocksChanged || ctx.textRows));
 
   const outline = React.useMemo(()=>{
@@ -1451,6 +1473,15 @@ function CompareView({ t, locale, from, to, go, focus }) {
                     <span style={{ color:"var(--del-text)", overflowWrap:"anywhere" }}>{ch.from!=null ? JSON.stringify(ch.from) : t.absent}</span>
                     <Icon name="arrowR" size={14} style={{ color:"var(--text-faint)", flexShrink:0 }} />
                     <span style={{ color:"var(--add-text)", overflowWrap:"anywhere" }}>{ch.to!=null ? JSON.stringify(ch.to) : t.absent}</span>
+                  </div>
+                ))}
+                {toolFields.map(r => (
+                  <div key={r.field+r.from+r.to} style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap", fontFamily:"var(--font-mono)", fontSize:"var(--t-code-sm)" }}>
+                    <Badge tone="mod" mono>{`tools[].${r.field}`}</Badge>
+                    <span style={{ color:"var(--del-text)", overflowWrap:"anywhere" }}>{r.from || t.absent}</span>
+                    <Icon name="arrowR" size={14} style={{ color:"var(--text-faint)", flexShrink:0 }} />
+                    <span style={{ color:"var(--add-text)", overflowWrap:"anywhere" }}>{r.to || t.absent}</span>
+                    <span style={{ color:"var(--text-faint)", overflowWrap:"anywhere" }}>{r.tools.join(", ")}</span>
                   </div>
                 ))}
                 {maxChange && (

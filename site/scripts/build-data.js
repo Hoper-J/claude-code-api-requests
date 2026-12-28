@@ -18,18 +18,24 @@
    2. HEADERS   — denylist+mask, not whitelist: drop volatile/infra headers,
                   mask auth to <masked>(N chars), ship everything else verbatim.
    3. EXTRACT   — system blocks / tools / messages (deduped into shared pools),
-                  message shape (system-reminder kinds, probe, cache breaks),
+                  message shape (system-reminder kinds, the parts of the injected
+                  context, probe, cache breaks), tool fields besides name /
+                  description / schema,
                   params (max_tokens, temperature, stream, effort, thinking,
                   context_management, diagnostics, fallbacks), betas, the full
                   top-level body_keys set (catch-all so a NEW request field surfaces),
                   response usage / reply / stop_reason / model echo,
                   regime from status.json.
    4. DELTAS    — vs previous MAIN version (aux versions never become baseline):
-                  tools, betas, reminders, probe, effort, system chars,
-                  max_tokens, model, thinking, regime, temperature, stream,
-                  context_management, diagnostics, injected-context body,
-                  body_keys add/remove (sentinel — fires only for an UNTRACKED new
-                  field, nothing today), system block count.
+                  tools and their fields, betas, reminders, the parts of the injected
+                  context and the sections of the system prompt whose text changed,
+                  the layout of the messages, billing-header fields, probe, effort,
+                  system chars, max_tokens, model, thinking, regime, temperature, stream,
+                  fallbacks, context_management, diagnostics, body_keys add/remove
+                  (sentinel — fires only for an UNTRACKED new field), system block count. A row whose delta stays
+                  empty although the line-level comparison finds a difference names
+                  that difference (other_changed), so "no change" is never said of a
+                  changed request. released (corpus/releases.json) dates the rows.
    5. VARIANTS  — pinned-model captures attach under VERSIONS[v].variants with
                   the curated model_axis_diff from their status.json.
    6. NOTES     — corpus/annotations.json marks the deltas that are not version
@@ -49,7 +55,8 @@
 const fs = require("fs");
 const path = require("path");
 const { FAMILIES } = require("./lib/corpus.js");
-const { itemsOf, diffItems, kindOf, toolOf } = require("./lib/items.js");
+const { itemsOf, diffItems, kindOf, toolOf, labelOf } = require("./lib/items.js");
+const { contextParts, promptParts, billingFields, isBilling } = require("./lib/parts.js");
 const { loadAnnotations, notesFor, NON_VERSION } = require("./lib/annotations.js");
 const { attributionOf, itemHash } = require("./lib/attribution.js");
 
@@ -165,6 +172,8 @@ function blockKinds(text) {
   if (has(/ultracode|ultrareview/i)) k.push("ultracode-status");
   if (has(/Attribution for git commits/)) k.push("attribution");
   if (has(/You have been invoked in the following environment/)) k.push("environment");
+  if (has(/Available agent types for the Agent tool/)) k.push("agent-types");
+  if (has(/<total_tokens>/)) k.push("token-budget");
   return k;
 }
 function classifyProbe(text) {
@@ -189,6 +198,7 @@ function systemBlockKinds(text) {
   if (has(/# important-instruction-reminders/)) k.push("instruction-reminders");
   if (has(/Attribution for git commits/)) k.push("attribution");
   if (has(/You have been invoked in the following environment/)) k.push("environment");
+  if (has(/<total_tokens>/)) k.push("token-budget");
   return k;
 }
 function messageShape(msgs, system) {
@@ -211,15 +221,10 @@ function messageShape(msgs, system) {
   /* The cached system prompt is a location too (`system[]`), for kinds no message carries —
      matched with block-grade signatures only (see systemBlockKinds). */
   (system || []).forEach(b => systemBlockKinds(b.text || "").forEach(k => { if (!(k in kindLocations)) kindLocations[k] = "system[]"; }));
-  return { message_count: msgs.length, block_count: blocks.length, blocks, reminder_kinds: [...allKinds], kind_locations: kindLocations, reminder_blocks: reminderBlocks, probe: probe || "none", cache_breaks: cacheBreaks };
-}
-function injectedBodyOf(msgs) {
-  const parts = [];
-  msgs.forEach(m => (m.content || []).forEach(c => {
-    const text = c.text || "";
-    if (/<system-reminder>/.test(text) || blockKinds(text).length) parts.push(text);
-  }));
-  return parts.join("\n\u0000\n");
+  /* The parts of the injected context, each as the id of its text: two captures differ in a part
+     when the ids do. */
+  const parts = Object.fromEntries([...contextParts(msgs)].map(([k, text]) => [k, partId(text)]));
+  return { message_count: msgs.length, block_count: blocks.length, blocks, reminder_kinds: [...allKinds], kind_locations: kindLocations, reminder_blocks: reminderBlocks, parts, probe: probe || "none", cache_breaks: cacheBreaks };
 }
 
 /* ---------- response parsing (sse or json body) ---------- */
@@ -261,16 +266,18 @@ function parseRespModel(resp) {
 const BLOCKS = {}, blockMap = new Map(); let bId = 0;
 const TOOLDEFS = {}, toolMap = new Map(); let dId = 0;
 const MESSAGES = {}, msgMap = new Map(); let mId = 0;
+const TOOLFIELDS = {}, fieldMap = new Map(); let fId = 0;
+const partMap = new Map();
 const blockId = t => { let id = blockMap.get(t); if (!id) { id = "b" + bId++; blockMap.set(t, id); BLOCKS[id] = t; } return id; };
 const toolId = o => { const k = JSON.stringify(o); let id = toolMap.get(k); if (!id) { id = "d" + dId++; toolMap.set(k, id); TOOLDEFS[id] = o; } return id; };
+const fieldsId = o => { const k = JSON.stringify(o); let id = fieldMap.get(k); if (!id) { id = "f" + fId++; fieldMap.set(k, id); TOOLFIELDS[id] = o; } return id; };
+const partId = t => { if (!partMap.has(t)) partMap.set(t, partMap.size); return partMap.get(t); };
 const msgId = a => { const k = JSON.stringify(a); let id = msgMap.get(k); if (!id) { id = "m" + mId++; msgMap.set(k, id); MESSAGES[id] = a; } return id; };
 
 /* ---------- per-capture parse ---------- */
-/* The billing header (first system block) belongs to the single request: version, nonce, ids. One of its
-   fields, cc_exact_input (from 2.1.352), goes out with some requests of a build and not with others. Like
-   the nonce it is no difference between versions, so the character deltas leave it out; App.jsx does the
-   same for the compare view. */
-const deltaChars = texts => texts.reduce((n, t) => n + t.replace(/^(x-anthropic-billing-header:.*?) cc_exact_input=true;/, "$1").length, 0);
+// The character deltas leave the billing header out (App.jsx does the same for the model axis): its values
+// belong to the single request. A new field in it is a change of its own, see billingFields.
+const deltaChars = texts => texts.reduce((n, t) => n + (isBilling(t) ? 0 : t.length), 0);
 function parseCapture(j, regime) {
   const body = (j.request && j.request.body) || {};
   if (body.data_flow) body.data_flow = maskFlow(body.data_flow, "id");
@@ -279,6 +286,9 @@ function parseCapture(j, regime) {
   const system_chars = sysArr.reduce((a, t) => a + t.length, 0);
   const toolsArr = (body.tools || []).map(tl => ({ name: tl.name, description: sanitize(tl.description || ""), schema: sanitizeJSON(tl.input_schema || null) }));
   const toolIds = toolsArr.map(toolId);
+  // what a tool carries besides those three, e.g. cache_control, eager_input_streaming, or the model of the advisor
+  const toolFields = {};
+  for (const { name, description, input_schema, ...rest } of body.tools || []) if (Object.keys(rest).length) toolFields[name] = sanitizeJSON(rest);
   const toolNames = {}; toolsArr.forEach((t, i) => { toolNames[t.name] = toolIds[i]; });
   const msgs = (body.messages || []).map(m => ({
     role: m.role,
@@ -288,11 +298,10 @@ function parseCapture(j, regime) {
     }),
   }));
   const shape = messageShape(msgs, sysArr.map(t => ({ text: t })));
-  // Level-1 markdown headings of the system prompt (`# …`, the same section grammar as the
-  // site's compare view) — a section appearing or vanishing (e.g. "# Reporting outcomes"
-  // dropped in 2.1.257) is named, not just counted in chars. Build-time only: consumed by
-  // computeDelta, then stripped like the other `_` fields.
-  const _system_sections = [...new Set(sysArr.join("\n").split("\n").filter(l => /^# \S/.test(l)).map(l => l.trim()))];
+  // Sections of the system prompt (`# …`, the same grammar as the site's compare view): one that
+  // appears, vanishes (e.g. "# Reporting outcomes" in 2.1.257) or is reworded is named, not just
+  // counted in chars. Build-time only: consumed by computeDelta, then stripped like the other `_` fields.
+  const _prompt = promptParts(sysArr);
   // MCP async-connect race (2.1.153+): when the server hadn't finished connecting
   // at first-request build, mcp__* is replaced by a "still connecting" notice. This
   // is a capture-time state, not a version property — flag it so the UI can mark it.
@@ -303,7 +312,8 @@ function parseCapture(j, regime) {
   const rep = parseReply(j.response);
   return {
     result: "ok", model: body.model, http_status: (j.response && j.response.status) || null, regime, aux: false,
-    system_chars, _delta_chars: deltaChars(sysArr), _system_sections, tools_count: toolIds.length, blocks, tools: toolIds, headers, betas,
+    system_chars, _delta_chars: deltaChars(sysArr), _prompt, _billing: billingFields(sysArr), tools_count: toolIds.length, blocks, tools: toolIds,
+    ...(Object.keys(toolFields).length ? { tool_fields: fieldsId(toolFields) } : {}), headers, betas,
     body_keys: Object.keys(body).sort(),
     max_tokens: body.max_tokens != null ? body.max_tokens : null,
     temperature: body.temperature != null ? body.temperature : null,
@@ -320,7 +330,7 @@ function parseCapture(j, regime) {
     ...(mcp_connecting ? { mcp_connecting: true } : {}),
     reply: rep.reply, stop_reason: rep.stop_reason,
     response_model: parseRespModel(j.response),
-    _toolNames: toolNames, _injectedBody: injectedBodyOf(msgs),
+    _toolNames: toolNames, _toolFields: toolFields,
     _items: itemsOf(body, betas, sanitize),
   };
 }
@@ -357,8 +367,8 @@ for (const v of versions) {
       CAP_DAY = (String(vstatus.captured_at || status.captured_at || "").match(/^20\d\d-\d\d-\d\d/) || [null])[0];
       const det = parseCapture(vfull, status.regime || "js");
       det.captured_at = CAP_DAY;
-      /* _toolNames/_injectedBody/_system_sections stay until the lens chains are computed; the
-         cleanup loop below the INDEX strips them from variants too. */
+      /* The `_` fields stay until the lens chains are computed; the cleanup loop below the
+         INDEX strips them from variants too. */
       const ax = vstatus.model_axis_diff || {};
       rec.variants.push({
         id, pinned_model: vstatus.pinned_model || null, model_in_request: vstatus.model_in_request || det.model,
@@ -394,7 +404,9 @@ for (const v of versions) {
 // (today that's nothing; it lights up the day an unnamed param appears).
 const KNOWN_BODY_KEYS = new Set(["model","system","tools","messages","max_tokens","temperature","stream","thinking","diagnostics","metadata","context_management","output_config","fallbacks"]);
 const j = x => JSON.stringify(x ?? null);
-// Delta between two parsed captures (canonical chain and lens chains share it).
+const without = (a, b) => a.filter(x => !b.includes(x));
+// Delta between two parsed captures (canonical chain and lens chains share it). It has a key only
+// for what changed, and the timeline shows every one of them (deltaBadges in kit-lib.jsx).
 function computeDelta(prevMain, cur) {
     const d = {};
     const pN = Object.keys(prevMain._toolNames), cN = Object.keys(cur._toolNames);
@@ -402,6 +414,12 @@ function computeDelta(prevMain, cur) {
     const ta = cN.filter(n => !pSet.has(n)); if (ta.length) d.tools_added = ta;
     const tr = pN.filter(n => !cSet.has(n)); if (tr.length) d.tools_removed = tr;
     const tm = cN.filter(n => pSet.has(n) && prevMain._toolNames[n] !== cur._toolNames[n]); if (tm.length) d.tools_modified = tm;
+    const tf = new Map();   // field -> tools that both sides have and that carry it differently
+    for (const n of cN) if (pSet.has(n)) {
+      const x = prevMain._toolFields[n] || {}, y = cur._toolFields[n] || {};
+      for (const f of new Set([...Object.keys(x), ...Object.keys(y)])) if (j(x[f]) !== j(y[f])) tf.set(f, [...(tf.get(f) || []), n]);
+    }
+    if (tf.size) d.tool_fields_changed = [...tf].map(([field, tools]) => ({ field, tools }));
     const pB = new Set(prevMain.betas), cB = new Set(cur.betas);
     const ba = cur.betas.filter(x => !pB.has(x)); if (ba.length) d.betas_added = ba;
     const br = prevMain.betas.filter(x => !cB.has(x)); if (br.length) d.betas_removed = br;
@@ -416,7 +434,13 @@ function computeDelta(prevMain, cur) {
     if (mv.length) d.reminders_moved = mv;
     const pRB = prevMain.msg_shape.reminder_blocks, cRB = cur.msg_shape.reminder_blocks;
     if (pRB != null && cRB != null && pRB !== cRB) d.reminder_blocks_changed = { from: pRB, to: cRB };
-    if (!ra.length && !rr.length && !mv.length && prevMain._injectedBody !== cur._injectedBody) d.context_body_changed = true;
+    // parts of the context that both sides have, with another text; one that neither side lists as a kind counts as well
+    const pP = prevMain.msg_shape.parts, cP = cur.msg_shape.parts, told = new Set([...ra, ...rr]);
+    const cx = [...new Set([...Object.keys(cP), ...Object.keys(pP)])].filter(k => cP[k] !== pP[k] && !told.has(k) && !(moved.has(k) && !(k in cP && k in pP)));
+    if (cx.length) d.context_changed = cx;
+    // how the messages are laid out: "user[2]* system" = two blocks, one with a cache breakpoint, then a plain text
+    const layout = p => p._items.get("param:~shape").replace(/:arr(\d+)/g, "[$1]").replace(/:str1/g, "");
+    if (layout(prevMain) !== layout(cur)) d.messages_changed = { from: layout(prevMain), to: layout(cur) };
     if (prevMain.msg_shape.probe !== cur.msg_shape.probe) d.probe_changed = { from: prevMain.msg_shape.probe, to: cur.msg_shape.probe };
     if ((prevMain.effort || null) !== (cur.effort || null)) d.effort_changed = { from: prevMain.effort || null, to: cur.effort || null };
     if (j(prevMain.thinking) !== j(cur.thinking)) d.thinking_changed = { from: prevMain.thinking ? prevMain.thinking.type : null, to: cur.thinking ? cur.thinking.type : null };
@@ -425,16 +449,21 @@ function computeDelta(prevMain, cur) {
     if (j(prevMain.stream) !== j(cur.stream)) d.stream_changed = { from: prevMain.stream ?? null, to: cur.stream ?? null };
     if (j(prevMain.context_management) !== j(cur.context_management)) d.context_management_changed = { from: prevMain.context_management, to: cur.context_management };
     if (j(prevMain.diagnostics) !== j(cur.diagnostics)) d.diagnostics_changed = { from: prevMain.diagnostics, to: cur.diagnostics };
+    if (j(prevMain.fallbacks) !== j(cur.fallbacks)) d.fallbacks_changed = { from: prevMain.fallbacks, to: cur.fallbacks };
     const scd = cur._delta_chars - prevMain._delta_chars; if (scd) d.system_chars_delta = scd;
-    const pS = new Set(prevMain._system_sections || []), cS = new Set(cur._system_sections || []);
-    const sa = (cur._system_sections || []).filter(x => !pS.has(x)); if (sa.length) d.system_sections_added = sa;
-    const sr = (prevMain._system_sections || []).filter(x => !cS.has(x)); if (sr.length) d.system_sections_removed = sr;
+    const pS = prevMain._prompt, cS = cur._prompt, named = m => [...m.keys()].filter(Boolean);
+    const sa = without(named(cS), named(pS)); if (sa.length) d.system_sections_added = sa;
+    const sr = without(named(pS), named(cS)); if (sr.length) d.system_sections_removed = sr;
+    const sc = [...cS.keys()].filter(h => pS.has(h) && pS.get(h) !== cS.get(h)); if (sc.length) d.system_sections_changed = sc;
+    const bfa = without(cur._billing, prevMain._billing); if (bfa.length) d.billing_fields_added = bfa;
+    const bfr = without(prevMain._billing, cur._billing); if (bfr.length) d.billing_fields_removed = bfr;
     if (prevMain.blocks.length !== cur.blocks.length) d.system_blocks_changed = { from: prevMain.blocks.length, to: cur.blocks.length };
     const pBK = new Set(prevMain.body_keys || []), cBK = new Set(cur.body_keys || []);
     const bka = (cur.body_keys || []).filter(x => !pBK.has(x) && !KNOWN_BODY_KEYS.has(x)); if (bka.length) d.body_keys_added = bka;
     const bkr = (prevMain.body_keys || []).filter(x => !cBK.has(x) && !KNOWN_BODY_KEYS.has(x)); if (bkr.length) d.body_keys_removed = bkr;
     if (prevMain.max_tokens !== cur.max_tokens) d.max_tokens_changed = { from: prevMain.max_tokens, to: cur.max_tokens };
     if (prevMain.model !== cur.model) d.model_changed = { from: prevMain.model, to: cur.model };
+    if (!Object.keys(d).length) { const o = diffItems(prevMain._items, cur._items).map(it => labelOf(it.id, 60)); if (o.length) d.other_changed = o.slice(0, 4); }
     return d;
 }
 /* ---------- notes: annotations matched against each row's line-level diff ---------- */
@@ -451,7 +480,8 @@ const AUTO_NOTES = {
 //   ids    the notes to show; a "version" entry acknowledges a real change and is not one of them
 //   all    every changed item is accounted for by a non-version note
 //   on     { id: [part…] }  what each note is about
-//   whole  [part…]          the parts that non-version notes account for completely
+//   whole  [part…]          the parts that non-version notes account for completely; "fields:<tool>" is
+//                           a tool's structure (schema types, cache_control, …) as against its texts
 //   auto   { "auto:…": { n, items } }  the items behind an automatic note, the first few
 function rowNotes(axis, version, prevVersion, prev, cur) {
   if (!prev || !cur) return null;
@@ -476,7 +506,9 @@ function rowNotes(axis, version, prevVersion, prev, cur) {
   const open = new Set(diff.filter(it => !nonVersion.has(it.id)).map(it => partOf(it.id)));   // parts with a change left over
   const parts = ids => [...new Set([...ids].map(partOf))];
   return { ids: shown.map(x => x.id), all: open.size === 0 && shown.every(x => NON_VERSION.has(x.verdict)),
-    on: Object.fromEntries(shown.map(x => [x.id, parts(x.on)])), whole: parts(diff.map(it => it.id)).filter(p => !open.has(p)),
+    on: Object.fromEntries(shown.map(x => [x.id, parts(x.on)])),
+    whole: [...parts(diff.map(it => it.id)).filter(p => !open.has(p)),
+      ...diff.filter(it => kindOf(it.id) === "tool" && it.change === "changed" && nonVersion.has(it.id)).map(it => "fields:" + toolOf(it.id))],
     auto: Object.keys(auto).length ? Object.fromEntries(Object.entries(auto).map(([id, x]) => [id, { n: x.items.length, items: x.items.slice(0, 6) }])) : null };
 }
 const attachNotes = (row, nr) => { if (!nr) return; row.notes = nr.ids; row.notes_on = nr.on; if (nr.whole.length) row.notes_whole = nr.whole; if (nr.all) row.notes_all = true; if (nr.auto) row.notes_auto = nr.auto; };
@@ -491,10 +523,13 @@ for (const v of versions) {
 }
 
 /* ---------- index (newest first) ---------- */
+let released = {};
+try { released = JSON.parse(fs.readFileSync(path.join(corpusDir, "releases.json"), "utf8")).released || {}; } catch (e) { /* undated rows */ }
 const INDEX = [...versions].sort((a, b) => cmpV(b, a)).map(v => {
   const rec = parsed[v];
   if (!rec) return { version: v, result: "fail" };
   const row = { version: v, result: "ok", model: rec.model, tools_count: rec.tools_count, system_chars: rec.system_chars, aux: rec.aux, delta: deltas[v] };
+  if (released[v]) row.released = released[v].slice(0, 10);
   if (rec.variants) row.variants = rec.variants.map(x => x.id);
   attachNotes(row, canonNotes[v]);
   return row;
@@ -539,7 +574,8 @@ for (const [fam, def] of Object.entries(FAMILIES)) {
   LENSES[fam] = chain;
 }
 
-for (const v of versions) { const r = parsed[v]; if (r) { delete r._toolNames; delete r._injectedBody; delete r._system_sections; delete r._delta_chars; delete r._items; (r.variants || []).forEach(x => { delete x.detail._toolNames; delete x.detail._injectedBody; delete x.detail._system_sections; delete x.detail._delta_chars; delete x.detail._items; }); } }
+const strip = det => { for (const k of Object.keys(det)) if (k.startsWith("_")) delete det[k]; };
+for (const v of versions) { const r = parsed[v]; if (r) { strip(r); (r.variants || []).forEach(x => strip(x.detail)); } }
 const mains = versions.filter(v => parsed[v] && !parsed[v].aux).length;
 const COUNTS = { total: versions.length, ok: mains, aux: AUX.size, fail: failSet.size };
 
@@ -547,7 +583,7 @@ const COUNTS = { total: versions.length, ok: mains, aux: AUX.size, fail: failSet
 const NOTES = {};
 for (const a of annotations) if (usedNotes.has(a.id)) NOTES[a.id] = { verdict: a.verdict, title: a.title };
 for (const [id, n] of Object.entries(AUTO_NOTES)) if (usedNotes.has(id)) NOTES[id] = n;
-const out = { COUNTS, BLOCKS, TOOLDEFS, MESSAGES, VERSIONS, INDEX, LENSES, NOTES };
+const out = { COUNTS, BLOCKS, TOOLDEFS, TOOLFIELDS, MESSAGES, VERSIONS, INDEX, LENSES, NOTES };
 const json = JSON.stringify(out);
 const leaks = [];
 for (const [name, re] of [
@@ -592,7 +628,7 @@ if (emitDir) {
       ...(det.metadata ? { metadata: det.metadata } : {}),
       ...(det.fallbacks ? { fallbacks: det.fallbacks } : {}),
       system: (det.blocks || []).map(id => ({ type: "text", text: BLOCKS[id] })),
-      tools: (det.tools || []).map(id => ({ name: TOOLDEFS[id].name, description: TOOLDEFS[id].description, input_schema: TOOLDEFS[id].schema })),
+      tools: (det.tools || []).map(id => ({ name: TOOLDEFS[id].name, description: TOOLDEFS[id].description, input_schema: TOOLDEFS[id].schema, ...((TOOLFIELDS[det.tool_fields] || {})[TOOLDEFS[id].name] || {}) })),
       messages: det.messagesId != null ? MESSAGES[det.messagesId].map(m => ({ role: m.role, content: m.content.map(c => ({ type: "text", text: c.text, ...(c.cache ? { cache_control: c.cache } : {}) })) })) : [],
     };
     return JSON.stringify({

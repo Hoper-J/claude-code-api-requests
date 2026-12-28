@@ -6,7 +6,8 @@
    Runs LAST in the build chain — consumes the already-built
    site/public/data.js, changelog-data.js and changelog-zh.js
    (never the corpus directly, so delta/changelog logic stays
-   single-sourced) and emits:
+   single-sourced), plus locales.jsx for the names of the context
+   parts, and emits:
      site/public/feed.xml        (English)
      site/public/feed.zh-CN.xml  (Chinese)
    Contract:
@@ -44,6 +45,7 @@ function loadGlobals(files) {
   return sandbox.window;
 }
 const W = loadGlobals(["data.js", "changelog-data.js", "changelog-zh.js"]);
+const LOCALES = loadGlobals(["locales.jsx"]).LINEAGE_LOCALES;   // plain JS despite the name
 const DATA = W.LINEAGE_DATA, CHANGELOG = W.LINEAGE_CHANGELOG, CHANGELOG_ZH = W.LINEAGE_CHANGELOG_ZH;
 
 /* ---- helpers ---- */
@@ -82,7 +84,14 @@ const STR = {
       remindersRemoved: (a) => `−context ${a.join(", ")}`,
       remindersMoved: (a) => `context moved ${a.map((m) => `${m.kind} ${m.from} → ${m.to}`).join(", ")}`,
       reminderBlocks: (c) => `context blocks ${c.from} → ${c.to}`,
-      contextBody: "injected context changed",
+      contextChanged: (a) => `injected context changed: ${a.join(", ")}`,
+      sectionsChanged: (a) => `system prompt reworded in ${a.join(", ")}`,
+      toolFields: ({ field, tools }) => `${field} changed on ${tools.length > 3 ? `${tools.length} tools` : tools.join(", ")}`,
+      bodyAdded: (a) => `new body field${a.length > 1 ? "s" : ""} ${a.join(", ")}`,
+      bodyRemoved: (a) => `body field${a.length > 1 ? "s" : ""} ${a.join(", ")} gone`,
+      billingAdded: (a) => `billing header +${a.join(", +")}`,
+      billingRemoved: (a) => `billing header −${a.join(", −")}`,
+      layout: (c) => `message layout ${c.from} → ${c.to}`,
       other: (k) => k.replace(/_/g, " "),
     },
   },
@@ -115,17 +124,30 @@ const STR = {
       remindersRemoved: (a) => `移除上下文 ${a.join("、")}`,
       remindersMoved: (a) => `上下文迁移 ${a.map((m) => `${m.kind} ${m.from} → ${m.to}`).join("、")}`,
       reminderBlocks: (c) => `上下文块 ${c.from} → ${c.to}`,
-      contextBody: "注入上下文变化",
+      contextChanged: (a) => `注入上下文变化：${a.join("、")}`,
+      sectionsChanged: (a) => `系统提示改写：${a.join("、")}`,
+      toolFields: ({ field, tools }) => `${tools.length > 3 ? `${tools.length} 个工具` : `${tools.join("、")} `}的 ${field} 变化`,
+      bodyAdded: (a) => `请求体新增字段 ${a.join("、")}`,
+      bodyRemoved: (a) => `请求体不再有字段 ${a.join("、")}`,
+      billingAdded: (a) => `billing 头新增 ${a.join("、")}`,
+      billingRemoved: (a) => `billing 头移除 ${a.join("、")}`,
+      layout: (c) => `消息布局 ${c.from} → ${c.to}`,
       other: (k) => k.replace(/_/g, " "),
     },
   },
 };
 
-/* Turn a computeDelta() object into human phrases. Unknown keys fall through
-   verbatim so future delta axes never vanish silently. */
+for (const lang of Object.keys(STR)) {
+  const words = LOCALES[lang].delta;
+  STR[lang].part = (kind) => words.reminderNames[kind] || kind;
+  STR[lang].heading = (h) => h || words.preamble;
+}
+
+/* Turn a computeDelta() object into human phrases, details of structure last. Unknown
+   keys fall through verbatim so future delta axes never vanish silently. */
 function deltaPhrases(delta, S) {
   if (!delta) return [];
-  const out = [];
+  const out = [], last = [];
   const d = S.d;
   for (const [k, v] of Object.entries(delta)) {
     if (k === "tools_added" && v.length) out.push(d.toolsAdded(v));
@@ -141,18 +163,25 @@ function deltaPhrases(delta, S) {
     else if (k === "effort_changed") { if (v.from !== v.to) out.push(d.effort(v)); }
     else if (k === "thinking_changed") { if (v.from !== v.to) out.push(d.thinking(v)); }
     else if (k === "system_chars_delta" && v) out.push(d.systemChars(v));
-    else if (k === "system_blocks_changed") { if (v && v.from !== v.to) out.push(d.systemBlocks(v)); }
+    else if (k === "system_sections_changed" && v.length) out.push(d.sectionsChanged(v.map(S.heading)));
+    else if (k === "system_blocks_changed") { if (v && v.from !== v.to) last.push(d.systemBlocks(v)); }
     else if (k === "system_sections_added" && v.length) out.push(d.sectionsAdded(v));
     else if (k === "system_sections_removed" && v.length) out.push(d.sectionsRemoved(v));
-    else if (k === "reminders_added" && v.length) out.push(d.remindersAdded(v));
-    else if (k === "reminders_removed" && v.length) out.push(d.remindersRemoved(v));
-    else if (k === "reminders_moved" && v.length) out.push(d.remindersMoved(v));
-    else if (k === "reminder_blocks_changed") { if (v && v.from !== v.to) out.push(d.reminderBlocks(v)); }
-    else if (k === "context_body_changed" && v) out.push(d.contextBody);
-    else if (!["tools_added", "tools_removed", "tools_modified", "betas_added", "betas_removed", "system_chars_delta", "context_body_changed",
-      "system_sections_added", "system_sections_removed", "reminders_added", "reminders_removed", "reminders_moved"].includes(k)) out.push(d.other(k));
+    else if (k === "reminders_added" && v.length) out.push(d.remindersAdded(v.map(S.part)));
+    else if (k === "reminders_removed" && v.length) out.push(d.remindersRemoved(v.map(S.part)));
+    else if (k === "reminders_moved" && v.length) out.push(d.remindersMoved(v.map((m) => ({ ...m, kind: S.part(m.kind) }))));
+    else if (k === "reminder_blocks_changed") { if (v && v.from !== v.to) last.push(d.reminderBlocks(v)); }
+    else if (k === "context_changed" && v.length) out.push(d.contextChanged(v.map(S.part)));
+    else if (k === "tool_fields_changed") v.forEach((f) => last.push(d.toolFields(f)));
+    else if (k === "body_keys_added" && v.length) out.push(d.bodyAdded(v));
+    else if (k === "body_keys_removed" && v.length) out.push(d.bodyRemoved(v));
+    else if (k === "billing_fields_added" && v.length) last.push(d.billingAdded(v));
+    else if (k === "billing_fields_removed" && v.length) last.push(d.billingRemoved(v));
+    else if (k === "messages_changed") last.push(d.layout(v));
+    else if (k === "other_changed") last.push(...v);
+    else if (!(Array.isArray(v) && !v.length) && v !== 0) out.push(d.other(k));
   }
-  return out;
+  return [...out, ...last];
 }
 
 /* What the default axis changed after one version up to another. A family axis steps over the
@@ -191,7 +220,7 @@ function axisExtras(axisDelta, canonDelta) {
 }
 
 /* The parts of the request a delta talks about, named as build-data names them in a row's
-   notes_on / notes_whole: sys, ctx, tool:<name>, beta:<name>, param:<key>. */
+   notes_on / notes_whole: sys, ctx, tool:<name>, fields:<name>, beta:<name>, param:<key>. */
 const FIELD_PART = {
   model_changed: "param:model", max_tokens_changed: "param:max_tokens", effort_changed: "param:output_config",
   thinking_changed: "param:thinking", fallbacks_changed: "param:fallbacks", temperature_changed: "param:temperature",
@@ -201,10 +230,12 @@ function partsOf(delta) {
   const out = new Set();
   for (const [k, v] of Object.entries(delta || {})) {
     if (k.startsWith("tools_")) v.forEach((x) => out.add("tool:" + x));
+    else if (k === "tool_fields_changed") v.forEach((x) => x.tools.forEach((n) => out.add("fields:" + n)));
     else if (k.startsWith("betas_")) v.forEach((x) => out.add("beta:" + x));
     else if (k.startsWith("body_keys_")) v.forEach((x) => out.add("param:" + x));
     else if (k.startsWith("system_")) out.add("sys");
-    else if (k.startsWith("reminder") || k === "context_body_changed") out.add("ctx");
+    else if (k.startsWith("reminder") || k === "context_changed") out.add("ctx");
+    else if (k === "messages_changed") out.add("param:~shape");
     else out.add(FIELD_PART[k] || k);
   }
   return out;
