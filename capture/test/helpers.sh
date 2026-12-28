@@ -1,7 +1,7 @@
 # Helpers for scenarios.sh, sourced by run.sh.
 #   $E      the scenario's repo; $E/log collects what the scripts print
 #   $STUB   what its stand-in for capture.sh reads and writes (see stub-capture.sh)
-SONNET=claude-sonnet-5-5 HAIKU=claude-haiku-5-5 FABLE=claude-fable-5-2   # what a cycle pins at 2.1.323–2.1.329
+SONNET=claude-sonnet-5-5 HAIKU=claude-haiku-5-5 FABLE=claude-fable-5-2   # what a cycle pins at 2.1.333–2.1.339
 
 # new_repo   the scripts of this working tree, a stand-in for the captures and for the slow builds
 new_repo() {

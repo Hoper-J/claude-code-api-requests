@@ -19,7 +19,7 @@
    usage:
      node site/scripts/attribute.js <version> --variants
          the models a cycle pins at <version>, one per line: per family, the generation current then,
-         and at a handover the outgoing model once more
+         and at a handover the outgoing model once more; none at a DEFAULT_ONLY version (lib/corpus.js)
      node site/scripts/attribute.js --unfinished <dir>
          versions that still need capture/cycle.sh, oldest first: no completion stamp in <dir>, or an
          attribution made against another predecessor (a version in between was captured later).

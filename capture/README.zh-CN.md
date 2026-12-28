@@ -63,7 +63,7 @@ capture/cycle.sh 2.1.322 --controls none        # 只采样本
 
 随后 `node site/scripts/attribute.js` 把每个行级的变更项分类——*version*（对照仍是旧状态）、*server*（对照已经是新状态）、*unstable*（重采与新样本不一致）——写入 `versions/<v>/attribution.json`，站点据此标注这些 delta。两份采集缺一不可：缺少其中一份时什么都不写入，该版本保持未完成。能说明问题的对照或重采会在脱敏后保留在 `versions/<v>/controls/` 或 `repeats/` 下，其余丢弃。没有变化的版本不产生额外采集，模型交接的那一步跳过，脚本可重复执行——中断的运行会从停下的地方继续；某个版本补采之后，它后一个版本的归因会以新的前一版重做。
 
-**新一代模型**：钉定哪些模型由 `site/scripts/lib/corpus.js` 中的 `FAMILIES` 表决定。某个版本带来新一代模型时，先把它连同首个版本加进这张表，再采集该版本。换下的旧模型无需处理：在交接版上，采集周期会用新构建把它再采一次，从而把这一步中模型的部分与构建的部分分开。
+**新一代模型**：钉定哪些模型由 `site/scripts/lib/corpus.js` 中的 `FAMILIES` 表决定。某个版本带来新一代模型时，先把它连同首个版本加进这张表，再采集该版本。换下的旧模型无需处理：在交接版上，采集周期会用新构建把它再采一次，从而把这一步中模型的部分与构建的部分分开。只保留默认请求的版本列在这张表旁边的 `DEFAULT_ONLY` 里，周期在这些版本上不钉定任何模型。
 
 **功能开关与模型列表**：所有采集共用一个客户端配置目录，客户端在那里缓存服务端下发的两样东西。换了构建之后的第一次运行会带着上一个构建留下的*功能开关*发出请求，之后才取到自己的（2.1.322 的默认样本就是一例，见 [findings](../corpus/findings.zh-CN.md#与版本无关的差异)）。*模型列表*决定默认模型，最多保留一小时，不管它原本是发给哪个构建的：沿用 2.1.353 列表的 2.1.354 仍以 Opus 5.5 为默认模型。所以采集周期每次换构建都先做一次不留样本的运行，并丢弃这份列表——默认请求之前一次，对照之前再一次。单独运行 `capture.sh` 时没有这一步：如果上一次运行的是别的版本，请运行两次，第一次加上 `--fresh-model-list`。如果之前运行的是老得多的版本，两次可能还不够——该目录的 `.claude.json` 里的 `cachedFeatureFlagsAt` 记录了功能开关上一次取回的时间。
 
@@ -76,7 +76,7 @@ capture/watch-versions.sh --install-launchd    # 生成 ~/Library/LaunchAgents �
 launchctl load ~/Library/LaunchAgents/com.lineage.watch-versions.plist    # 启用定时
 ```
 
-无事可做时几秒退出（npm 不可达视为瞬态，下轮重试），日志在 `corpus/_cache/watch.log`（gitignored）。一个版本在周期完成之前会一直留在清单上，不论新旧——每次运行取最新的五个，积压会在几次运行内清空；想让某个版本保持现状，手动创建 `corpus/_cache/cycle-done/<version>` 即可。某一项仍缺失时，已采到的内容照样重建；只有脱敏失败才会全部停下。同一时间只有一个采集在运行：`corpus/_cache/watch.lock` 记录持有者的 PID，被强行终止的运行留下的锁由下一次运行接管。changelog 快照拉取失败不影响主流程（保持已提交快照，新版本暂显"暂无条目"空态，下轮自愈），中文译文是独立环节，见 [../site/i18n/README.zh-CN.md](../site/i18n/README.zh-CN.md)。
+无事可做时几秒退出（npm 不可达视为瞬态，下轮重试），日志在 `corpus/_cache/watch.log`（gitignored）。一个版本在周期完成之前会一直留在清单上，不论新旧——每次运行取最新的五个，积压会在几次运行内清空。已完成的版本记在 `corpus/_cache/cycle-done/` 里，只在本机有效；在新克隆的仓库里，周期会发现样本都在，只是重新标记一遍。某一项仍缺失时，已采到的内容照样重建；只有脱敏失败才会全部停下。同一时间只有一个采集在运行：`corpus/_cache/watch.lock` 记录持有者的 PID，被强行终止的运行留下的锁由下一次运行接管。changelog 快照拉取失败不影响主流程（保持已提交快照，新版本暂显"暂无条目"空态，下轮自愈），中文译文是独立环节，见 [../site/i18n/README.zh-CN.md](../site/i18n/README.zh-CN.md)。
 
 ## 测试
 

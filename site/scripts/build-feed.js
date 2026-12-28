@@ -155,6 +155,22 @@ function deltaPhrases(delta, S) {
   return out;
 }
 
+/* What the default axis changed after one version up to another. A family axis steps over the
+   versions it has no sample of; its step has to be held against all the default ones in it. */
+function defaultDelta(after, upTo) {
+  const sum = {};
+  for (const r of DATA.INDEX) {   // newest first
+    if (vcmp(r.version, upTo) > 0 || vcmp(r.version, after) <= 0) continue;
+    for (const [k, x] of Object.entries(r.delta || {})) {
+      if (Array.isArray(x)) sum[k] = [...(sum[k] || []), ...x];
+      else if (typeof x === "number") sum[k] = (sum[k] || 0) + x;
+      else if (x && typeof x === "object") sum[k] = { from: x.from, to: sum[k] ? sum[k].to : x.to };
+      else sum[k] = x;
+    }
+  }
+  return sum;
+}
+
 /* Axis-unique delta: what a variant axis changed that the canonical didn't.
    Array keys are set-diffed; scalar/object keys count when values differ. */
 function axisExtras(axisDelta, canonDelta) {
@@ -226,9 +242,10 @@ function buildEntry(row, lang) {
   /* axis-unique deltas */
   const axisLines = [];
   for (const fam of Object.keys(DATA.LENSES || {})) {
-    const ax = (DATA.LENSES[fam] || []).find((r) => r.version === v && r.sample && r.sample !== "canonical");
+    const chain = DATA.LENSES[fam] || [], i = chain.findIndex((r) => r.version === v && r.sample && r.sample !== "canonical");
+    const ax = chain[i], prev = chain[i + 1];
     if (!ax || ax.handover) continue;
-    const extra = axisExtras(ax.delta, row.delta), extras = deltaPhrases(extra, S);
+    const extra = axisExtras(ax.delta, prev ? defaultDelta(prev.version, v) : row.delta), extras = deltaPhrases(extra, S);
     const axNotes = rowNotes(ax, lang, partsOf(extra));
     if (extras.length) axisLines.push(`${S.axis(displayModel(ax.sample))}${S.colon}${extras.join(S.join)}${axNotes ? ` [${axNotes.head}${S.colon}${axNotes.items.join(S.join)}]` : ""}`);
   }

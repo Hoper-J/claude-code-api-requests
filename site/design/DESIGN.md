@@ -215,7 +215,8 @@ corpus versions only), `changelog-zh.js` (generated from `../i18n/changelog-zh.m
 
 Site views:
 - **Timeline** — main ok versions only (auxiliary + no-capture folded), each row a
-  structured "what changed"; hidden ranges show a "N versions not captured" gap marker;
+  structured "what changed"; hidden ranges show a gap marker, and so do versions without a sample
+  on a family axis;
   chips/items are click-through to the matching Compare section. A row whose changes
   `corpus/annotations.json` accounts for — server-side rollouts, per-capture toggles, account
   state, capture artifacts — or that the capture cycle's control / repeat found to be

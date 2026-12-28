@@ -230,10 +230,16 @@ function TimelineView({ t, go, lens }) {
   const lensChain = lens ? ((DATA.LENSES || {})[lens] || []) : null;
   const idxByV = React.useMemo(() => new Map(DATA.INDEX.map(r => [r.version, r])), []);
   const shown = DATA.INDEX.filter(r => r.result !== "fail" && !r.aux);
-  // count hidden (fail/aux) versions between each shown row and the next-older shown row
+  // versions between a row and the next-older one: hidden ones (fail/aux) and, on a family
+  // axis, those without a sample there
   const idxPos = new Map(DATA.INDEX.map((r,i)=>[r.version,i]));
+  const gapAfter = (row, older) => {
+    const a = idxPos.get(row.version), b = older ? idxPos.get(older.version) : null;
+    if (a==null || b==null || b-a<=1) return { gap:0, gapFrom:null, gapTo:null };
+    return { gap:b-a-1, gapFrom:DATA.INDEX[b-1].version, gapTo:DATA.INDEX[a+1].version };   // oldest, newest
+  };
   const rows = lensChain
-    ? lensChain.map(lr => {
+    ? lensChain.map((lr,i) => {
         // The handover badge already states the model change — drop the
         // redundant "model changed" meta chip from the row's delta display.
         let dispDelta = lr.delta;
@@ -242,21 +248,10 @@ function TimelineView({ t, go, lens }) {
         row: { ...(idxByV.get(lr.version) || { version: lr.version, result: "ok" }),
           model: lr.model, tools_count: lr.tools_count, delta: dispDelta, notes: lr.notes, notes_all: lr.notes_all, notes_auto: lr.notes_auto,
           lensInfo: { lens, sample: lr.sample, sourceSwitch: !!lr.sourceSwitch, handover: lr.handover || null } },
-        gap: 0, gapFrom: null, gapTo: null }; })
-    : shown.map((row,i)=>{
-    let gap = 0, gapFrom = null, gapTo = null;
-    if(i < shown.length-1){
-      const a = idxPos.get(row.version), b = idxPos.get(shown[i+1].version);
-      if(a!=null && b!=null && b-a>1){
-        gap = b-a-1;
-        gapFrom = DATA.INDEX[b-1].version; // older end (just above next shown)
-        gapTo = DATA.INDEX[a+1].version;   // newer end (just below this shown)
-      }
-    }
-    return { row, gap, gapFrom, gapTo };
-  });
-  const axisHidden = lensChain ? Math.max(0, DATA.COUNTS.ok - lensChain.length) : 0;
+        ...gapAfter(lr, lensChain[i+1]) }; })
+    : shown.map((row,i) => ({ row, ...gapAfter(row, shown[i+1]) }));
   const axisOldest = lensChain && lensChain.length ? lensChain[lensChain.length-1].version : null;
+  const axisHidden = axisOldest ? shown.length-1 - shown.findIndex(r => r.version===axisOldest) : 0;   // versions before the axis starts
   // Lens switch: a single opacity dip on the list (no layout animation on 240 rows).
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [vis, setVis] = React.useState(true);
@@ -296,30 +291,22 @@ function TimelineView({ t, go, lens }) {
           {rows.map(({row,gap,gapFrom,gapTo}, i) => (
             <React.Fragment key={row.version}>
               <TimelineRow row={row} t={t} go={go} last={i===rows.length-1 && gap===0 && !(lens && axisHidden>0)} />
-              {gap>0 && <TimelineGap count={gap} from={gapFrom} to={gapTo} t={t} />}
+              {gap>0 && <TimelineGap note={(lens ? t.lens.gap : t.gapNote)(gap, gapFrom, gapTo)} />}
             </React.Fragment>
           ))}
-          {lens && axisHidden > 0 && axisOldest && (
-            <li style={{ position:"relative", padding:"7px 14px 7px 30px" }}>
-              <span style={{ position:"absolute", left:14, top:0, bottom:0, width:2, background:"repeating-linear-gradient(var(--line-strong) 0 3px, transparent 3px 7px)" }} />
-              <span style={{ display:"inline-flex", alignItems:"center", gap:8, fontFamily:"var(--font-ui)", fontSize:"var(--t-caption)", color:"var(--text-faint)" }}>
-                <Icon name="slash" size={13} />
-                {t.lens.axisStart(axisOldest, axisHidden)}
-              </span>
-            </li>
-          )}
+          {lens && axisHidden > 0 && <TimelineGap note={t.lens.axisStart(axisOldest, axisHidden)} />}
         </ol>
       </section>
     </div>
   );
 }
-function TimelineGap({ count, from, to, t }) {
+function TimelineGap({ note }) {
   return (
     <li style={{ position:"relative", padding:"7px 14px 7px 30px" }}>
       <span style={{ position:"absolute", left:14, top:0, bottom:0, width:2, background:"repeating-linear-gradient(var(--line-strong) 0 3px, transparent 3px 7px)" }} />
       <span style={{ display:"inline-flex", alignItems:"center", gap:8, fontFamily:"var(--font-ui)", fontSize:"var(--t-caption)", color:"var(--text-faint)" }}>
         <Icon name="slash" size={13} />
-        {t.gapNote(count, from, to)}
+        {note}
       </span>
     </li>
   );

@@ -28,10 +28,10 @@
 #
 # Idempotent: existing 200 samples and attributions are left alone, so a run that was cut short
 # resumes where it stopped. A version whose cycle completed is stamped in
-# corpus/_cache/cycle-done/ (machine-local); the watcher keeps re-running those without a stamp —
-# to leave one as it is, create its stamp by hand. Captures go through capture.sh (official
-# profile, isolated config dir); the npm registry is pinned to npmjs for the version list and
-# installs.
+# corpus/_cache/cycle-done/ (machine-local); the watcher keeps re-running those without a stamp.
+# A version that is to stay without the pinned models goes into DEFAULT_ONLY in
+# site/scripts/lib/corpus.js. Captures go through capture.sh (official profile, isolated config
+# dir); the npm registry is pinned to npmjs for the version list and installs.
 #
 # Exit codes: 0 = every version is complete; 1 = something is still missing, or another run holds
 #             the lock; 2 = bad usage; 3 = sanitize failed: corpus/ holds raw identifiers, do NOT

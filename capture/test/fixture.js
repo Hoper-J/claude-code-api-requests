@@ -6,16 +6,16 @@
      node fixture.js manifest <corpus>       list the versions and the failed ones from the status
                                              files again, as the engine does after every capture
 
-   2.1.319, 2.1.321 and 2.1.322 are in the corpus, complete and equal to each other. The stand-in
-   also knows 2.1.323 to 2.1.329, each with one more line in the system prompt than the one before:
+   2.1.329, 2.1.331 and 2.1.332 are in the corpus, complete and equal to each other. The stand-in
+   also knows 2.1.333 to 2.1.339, each with one more line in the system prompt than the one before:
    every step between two versions is exactly one change of the build. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
 
 const DEFAULT = "claude-opus-5-5";
-const CAPTURED = ["2.1.319", "2.1.321", "2.1.322"];
-const NEW = [323, 324, 325, 326, 327, 328, 329].map((n) => "2.1." + n);
+const CAPTURED = ["2.1.329", "2.1.331", "2.1.332"];
+const NEW = [333, 334, 335, 336, 337, 338, 339].map((n) => "2.1." + n);
 
 const write = (file, data) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });

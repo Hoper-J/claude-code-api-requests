@@ -2373,6 +2373,7 @@ const LOCALES = {
       default: "Default",
       axisMetaFrom: (n, v) => `${n} · ${v}+`,
       axisStart: (v, n) => `Axis starts at ${v} — ${n} earlier version${n === 1 ? "" : "s"} have no sample on this axis`,
+      gap: (n, from, to) => n === 1 ? `No sample on this axis for ${from}` : `No sample on this axis for ${from}–${to} (${n} versions)`,
       pinned: "pinned sample",
       pinnedTitle: "The axis sample switches from the default capture to the pinned variant here; the only difference is the model ID spelling (alias vs dated)",
       handoverTitle: "Model generation handover — this diff mixes model and version changes"
@@ -2617,6 +2618,7 @@ const LOCALES = {
       default: "默认",
       axisMetaFrom: (n, v) => `${n} · ${v}+`,
       axisStart: (v, n) => `此轴始于 ${v} —— 更早的 ${n} 个版本无此模型样本`,
+      gap: (n, from, to) => n === 1 ? `${from} 在此轴没有样本` : `${from}–${to} 在此轴没有样本（${n} 个版本）`,
       pinned: "钉定样本",
       pinnedTitle: "轴样本自此由默认采集切换为钉定变体，唯一差异是模型 ID 写法（别名 vs 带日期）",
       handoverTitle: "模型世代交接——此行差异同时包含模型与版本两种变化"
@@ -3411,9 +3413,24 @@ function TimelineView({
   const lensChain = lens ? (DATA.LENSES || {})[lens] || [] : null;
   const idxByV = React.useMemo(() => new Map(DATA.INDEX.map(r => [r.version, r])), []);
   const shown = DATA.INDEX.filter(r => r.result !== "fail" && !r.aux);
-  // count hidden (fail/aux) versions between each shown row and the next-older shown row
+  // versions between a row and the next-older one: hidden ones (fail/aux) and, on a family
+  // axis, those without a sample there
   const idxPos = new Map(DATA.INDEX.map((r, i) => [r.version, i]));
-  const rows = lensChain ? lensChain.map(lr => {
+  const gapAfter = (row, older) => {
+    const a = idxPos.get(row.version),
+      b = older ? idxPos.get(older.version) : null;
+    if (a == null || b == null || b - a <= 1) return {
+      gap: 0,
+      gapFrom: null,
+      gapTo: null
+    };
+    return {
+      gap: b - a - 1,
+      gapFrom: DATA.INDEX[b - 1].version,
+      gapTo: DATA.INDEX[a + 1].version
+    }; // oldest, newest
+  };
+  const rows = lensChain ? lensChain.map((lr, i) => {
     // The handover badge already states the model change — drop the
     // redundant "model changed" meta chip from the row's delta display.
     let dispDelta = lr.delta;
@@ -3442,32 +3459,14 @@ function TimelineView({
           handover: lr.handover || null
         }
       },
-      gap: 0,
-      gapFrom: null,
-      gapTo: null
+      ...gapAfter(lr, lensChain[i + 1])
     };
-  }) : shown.map((row, i) => {
-    let gap = 0,
-      gapFrom = null,
-      gapTo = null;
-    if (i < shown.length - 1) {
-      const a = idxPos.get(row.version),
-        b = idxPos.get(shown[i + 1].version);
-      if (a != null && b != null && b - a > 1) {
-        gap = b - a - 1;
-        gapFrom = DATA.INDEX[b - 1].version; // older end (just above next shown)
-        gapTo = DATA.INDEX[a + 1].version; // newer end (just below this shown)
-      }
-    }
-    return {
-      row,
-      gap,
-      gapFrom,
-      gapTo
-    };
-  });
-  const axisHidden = lensChain ? Math.max(0, DATA.COUNTS.ok - lensChain.length) : 0;
+  }) : shown.map((row, i) => ({
+    row,
+    ...gapAfter(row, shown[i + 1])
+  }));
   const axisOldest = lensChain && lensChain.length ? lensChain[lensChain.length - 1].version : null;
+  const axisHidden = axisOldest ? shown.length - 1 - shown.findIndex(r => r.version === axisOldest) : 0; // versions before the axis starts
   // Lens switch: a single opacity dip on the list (no layout animation on 240 rows).
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [vis, setVis] = React.useState(true);
@@ -3594,43 +3593,13 @@ function TimelineView({
     go: go,
     last: i === rows.length - 1 && gap === 0 && !(lens && axisHidden > 0)
   }), gap > 0 && /*#__PURE__*/React.createElement(TimelineGap, {
-    count: gap,
-    from: gapFrom,
-    to: gapTo,
-    t: t
-  }))), lens && axisHidden > 0 && axisOldest && /*#__PURE__*/React.createElement("li", {
-    style: {
-      position: "relative",
-      padding: "7px 14px 7px 30px"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      position: "absolute",
-      left: 14,
-      top: 0,
-      bottom: 0,
-      width: 2,
-      background: "repeating-linear-gradient(var(--line-strong) 0 3px, transparent 3px 7px)"
-    }
-  }), /*#__PURE__*/React.createElement("span", {
-    style: {
-      display: "inline-flex",
-      alignItems: "center",
-      gap: 8,
-      fontFamily: "var(--font-ui)",
-      fontSize: "var(--t-caption)",
-      color: "var(--text-faint)"
-    }
-  }, /*#__PURE__*/React.createElement(Icon, {
-    name: "slash",
-    size: 13
-  }), t.lens.axisStart(axisOldest, axisHidden))))));
+    note: (lens ? t.lens.gap : t.gapNote)(gap, gapFrom, gapTo)
+  }))), lens && axisHidden > 0 && /*#__PURE__*/React.createElement(TimelineGap, {
+    note: t.lens.axisStart(axisOldest, axisHidden)
+  }))));
 }
 function TimelineGap({
-  count,
-  from,
-  to,
-  t
+  note
 }) {
   return /*#__PURE__*/React.createElement("li", {
     style: {
@@ -3658,7 +3627,7 @@ function TimelineGap({
   }, /*#__PURE__*/React.createElement(Icon, {
     name: "slash",
     size: 13
-  }), t.gapNote(count, from, to)));
+  }), note));
 }
 function TimelineRow({
   row,

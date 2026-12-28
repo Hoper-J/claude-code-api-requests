@@ -5,6 +5,9 @@
    that says "the default request itself belongs to this family". Adding a generation = one
    entry at the head of `variants` plus its first version in `since`.
 
+   DEFAULT_ONLY lists the versions that stay in the corpus with the default request alone: a
+   cycle pins nothing there, and the family axes step over them.
+
    pinnedModels(version) lists the models a capture cycle pins at a version: per family, the
    generation that was current then. A newer one must not be captured on an older version —
    the timeline would show its handover there.
@@ -31,21 +34,26 @@ const FAMILIES = {
   fable:  { variants: ["claude-fable-5-2", "claude-fable-5-1", "claude-fable-5-1m"], canonical: /^claude-fable/,
             since: { "claude-fable-5-2": "2.1.321", "claude-fable-5-1": "2.1.257", "claude-fable-5-1m": "2.1.170" } },
 };
+// 2.1.323–2.1.327 were captured from 2026-11-13 to 11-18 without the pinned models. A sample taken
+// later would show the server's state of that later day as theirs.
+const DEFAULT_ONLY = new Set(["2.1.323", "2.1.324", "2.1.325", "2.1.326", "2.1.327"]);
 const MODEL_OF = { "claude-fable-5-1m": "claude-fable-5[1m]" };   // where the variant id is not the model name
 const AXES = ["canonical", ...Object.keys(FAMILIES)];
 
 const skey = (v) => v.split(".").map(Number);
 const cmpV = (a, b) => { const x = skey(a), y = skey(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
 const modelOf = (variantId) => MODEL_OF[variantId] || variantId;
-const pinnedModels = (version) => Object.values(FAMILIES)
+const generationsAt = (version) => Object.values(FAMILIES)
   .map((f) => f.variants.find((id) => cmpV(version, f.since[id]) >= 0)).filter(Boolean).map(modelOf);
+const pinnedModels = (version) => (DEFAULT_ONLY.has(version) ? [] : generationsAt(version));
 const outgoingModels = ({ canonical }, version) => {
+  if (DEFAULT_ONLY.has(version)) return [];
   const i = canonical.findIndex((s) => s.version === version);
   // not captured yet: the newest version before it
   const prev = i >= 0 ? canonical[i - 1] : canonical.filter((s) => cmpV(s.version, version) < 0).pop();
   if (!prev) return [];
-  const now = [...pinnedModels(version), ...(i >= 0 ? [canonical[i].model] : [])];
-  return [...pinnedModels(prev.version), ...(i >= 0 ? [prev.model] : [])].filter((m) => !now.some((n) => shortM(n) === shortM(m)));
+  const now = [...generationsAt(version), ...(i >= 0 ? [canonical[i].model] : [])];
+  return [...generationsAt(prev.version), ...(i >= 0 ? [prev.model] : [])].filter((m) => !now.some((n) => shortM(n) === shortM(m)));
 };
 const shortM = (m) => String(m || "").replace(/^claude-/, "").replace(/-\d{8}$/, "");
 
