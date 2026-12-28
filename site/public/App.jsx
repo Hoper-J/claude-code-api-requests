@@ -46,28 +46,27 @@ function Header({ t, route, go, locale, setLocale, theme, setTheme, onSearch }) 
   return (
     <header style={{ position:"sticky", top:0, zIndex:20, background:"color-mix(in oklch, var(--bg-app) 86%, transparent)",
       backdropFilter:"blur(8px)", WebkitBackdropFilter:"blur(8px)", borderBottom:"1px solid var(--line-hairline)" }}>
-      <div style={{ maxWidth:"var(--container)", margin:"0 auto", padding:"0 24px", height:60, display:"flex", alignItems:"center", gap:"clamp(8px, 1.6vw, 20px)" }}>
-        <button onClick={()=>go({ view:"timeline" })} aria-label={t.homeAria} title={t.homeAria}
+      <div className="hdr">
+        <button className="hdr-mark" onClick={()=>go({ view:"timeline" })} aria-label={t.homeAria} title={t.homeAria}
           style={{ border:"none", background:"none", cursor:"pointer", padding:0 }}>
           <Mark />
         </button>
-        <nav style={{ display:"flex", gap:4, marginLeft:8 }}>
+        <nav className="hdr-nav">
           <NavLink active={route.view==="timeline"} onClick={()=>go({ view:"timeline" })}>{t.timeline}</NavLink>
           <NavLink active={route.view==="compare"} onClick={()=>go({ view:"compare", ...latestChangedPair() })}>{t.compare}</NavLink>
           <NavLink active={route.view==="anatomy"} onClick={()=>go({ view:"anatomy" })}>{t.anatomy.nav}</NavLink>
         </nav>
         <div style={{ flex:1 }} />
-        <button onClick={onSearch} style={{ display:"inline-flex", alignItems:"center", gap:8, height:34, padding:"0 10px", width:"clamp(120px, 23vw, 280px)", flexShrink:1, minWidth:0,
-          border:"1px solid var(--line-strong)", borderRadius:"var(--radius-2)", background:"var(--surface-card)", cursor:"pointer",
+        <button className="hdr-search" onClick={onSearch} aria-label={t.search} style={{ border:"1px solid var(--line-strong)", borderRadius:"var(--radius-2)", background:"var(--surface-card)", cursor:"pointer",
           fontFamily:"var(--font-ui)", fontSize:"var(--t-sm)", color:"var(--text-faint)" }}>
           <Icon name="search" size={15} /><span style={{ whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{t.searchPlaceholder}</span>
           <kbd style={{ fontFamily:"var(--font-mono)", fontSize:11, color:"var(--text-faint)", border:"1px solid var(--line-strong)", borderRadius:3, padding:"0 4px", marginLeft:"auto" }}>/</kbd>
         </button>
-        <SegmentedControl size="sm" value={locale} onChange={setLocale}
-          options={[{ value:"en", label:"EN" }, { value:"zh", label:"中文" }]} />
-        <SegmentedControl size="sm" value={theme} onChange={setTheme}
-          options={[{ value:"light", icon:<Icon name="sun" size={15} />, title:t.themeLight }, { value:"dark", icon:<Icon name="moon" size={15} />, title:t.themeDark }]} />
-        <a href="https://github.com/Hoper-J/claude-code-api-requests" target="_blank" rel="noopener noreferrer" title="GitHub"
+        <span className="hdr-switch"><SegmentedControl size="sm" value={locale} onChange={setLocale}
+          options={[{ value:"en", label:"EN" }, { value:"zh", label:"中文" }]} /></span>
+        <span className="hdr-switch"><SegmentedControl size="sm" value={theme} onChange={setTheme}
+          options={[{ value:"light", icon:<Icon name="sun" size={15} />, title:t.themeLight }, { value:"dark", icon:<Icon name="moon" size={15} />, title:t.themeDark }]} /></span>
+        <a className="hdr-github" href="https://github.com/Hoper-J/claude-code-api-requests" target="_blank" rel="noopener noreferrer" title="GitHub"
           style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", width:34, height:34, borderRadius:"var(--radius-2)",
             color:"var(--text-muted)", border:"1px solid transparent", transition:"var(--transition-ui)" }}
           onMouseEnter={(e)=>{ e.currentTarget.style.color="var(--text-strong)"; e.currentTarget.style.background="var(--surface-well)"; }}
@@ -243,172 +242,163 @@ function DeltaNotes({ row, t, style }) {
   );
 }
 
-/* ---------- Timeline ---------- */
-function TimelineView({ t, go, lens }) {
-  const lensChain = lens ? ((DATA.LENSES || {})[lens] || []) : null;
-  const idxByV = React.useMemo(() => new Map(DATA.INDEX.map(r => [r.version, r])), []);
-  const shown = DATA.INDEX.filter(r => r.result !== "fail" && !r.aux);
-  // versions between a row and the next-older one: hidden ones (fail/aux) and, on a family
-  // axis, those without a sample there
-  const idxPos = new Map(DATA.INDEX.map((r,i)=>[r.version,i]));
-  const gapAfter = (row, older) => {
-    const a = idxPos.get(row.version), b = older ? idxPos.get(older.version) : null;
-    if (a==null || b==null || b-a<=1) return { gap:0, gapFrom:null, gapTo:null };
-    return { gap:b-a-1, gapFrom:DATA.INDEX[b-1].version, gapTo:DATA.INDEX[a+1].version };   // oldest, newest
-  };
-  const rows = lensChain
-    ? lensChain.map((lr,i) => {
-        // The handover badge already states the model change — drop the
-        // redundant "model changed" meta chip from the row's delta display.
-        let dispDelta = lr.delta;
-        if (lr.handover && dispDelta && dispDelta.model_changed) { dispDelta = { ...dispDelta }; delete dispDelta.model_changed; }
-        return {
-        row: { ...(idxByV.get(lr.version) || { version: lr.version, result: "ok" }),
-          model: lr.model, tools_count: lr.tools_count, delta: dispDelta, notes: lr.notes, notes_all: lr.notes_all, notes_auto: lr.notes_auto,
-          lensInfo: { lens, sample: lr.sample, sourceSwitch: !!lr.sourceSwitch, handover: lr.handover || null } },
-        ...gapAfter(lr, lensChain[i+1]) }; })
-    : shown.map((row,i) => ({ row, ...gapAfter(row, shown[i+1]) }));
-  const axisOldest = lensChain && lensChain.length ? lensChain[lensChain.length-1].version : null;
-  const axisHidden = axisOldest ? shown.length-1 - shown.findIndex(r => r.version===axisOldest) : 0;   // versions before the axis starts
-  // Lens switch: a single opacity dip on the list (no layout animation on 240 rows).
-  const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const [vis, setVis] = React.useState(true);
-  React.useEffect(() => {
-    if (reduceMotion) return;
-    setVis(false);
-    const id = requestAnimationFrame(() => requestAnimationFrame(() => setVis(true)));
-    return () => cancelAnimationFrame(id);
-  }, [lens]);
-  return (
-    <div style={{ maxWidth:"var(--container)", margin:"0 auto", padding:"0 24px" }}>
-      <section style={{ padding:"64px 0 40px", maxWidth:"var(--measure-prose)" }}>
-        <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:18 }}>
-          <Tag><Icon name="branch" size={13} style={{ marginRight:2 }} /> 2.x line</Tag>
-          <span style={{ fontFamily:"var(--font-ui)", fontSize:"var(--t-caption)", color:"var(--text-faint)" }}>{t.versionsCaptured(DATA.COUNTS.ok, DATA.COUNTS.total)}</span>
-        </div>
-        <h1 style={{ fontSize:"var(--t-display)", lineHeight:1.05, letterSpacing:"var(--track-tight)", marginBottom:18 }}>{t.tagline}</h1>
-        <p style={{ fontFamily:"var(--font-editorial)", fontSize:"var(--t-lead)", lineHeight:1.55, color:"var(--text-body)" }}>{t.intro}</p>
-        <p style={{ marginTop:14, fontFamily:"var(--font-ui)", fontSize:"var(--t-caption)", color:"var(--text-faint)", lineHeight:1.5 }}>{inlineCode(t.captureBanner)}</p>
-      </section>
+/* ---------- Timeline ----------
+   Grouped by the month of release (INDEX[].released, npm's publish day). A row is a version whose
+   request differs from the one before it; versions without a change share a line, and those without
+   a sample on a family axis show as a gap. Its layout is in layout.css. */
+const HEAD = 60, BAR = 53;   // height of the page header and of the bar with the axes, both sticky
+/* Where the reader was: the scroll position per axis, for the way back from a version page. */
+const timelineY = {};
 
-      <section style={{ paddingBottom:80 }}>
-        <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:10, marginBottom:8, paddingBottom:12, borderBottom:"1px solid var(--line-hairline)" }}>
-          <Eyebrow>{t.timeline}</Eyebrow>
-          <SegmentedControl size="sm" value={lens || ""} onChange={v=>go({ view:"timeline", ...(v ? { lens:v } : {}) })}
-            options={[{ value:"", label:t.lens.default }, { value:"sonnet", label:"Sonnet" }, { value:"haiku", label:"Haiku" }, { value:"fable", label:"Fable" }]} />
-          {/* Axis meta only when the axis is PARTIAL — full coverage restates the hero count. */}
-          {lens && axisHidden > 0 && lensChain.length > 0 && (
-            <span aria-live="polite" title={t.lens.axisStart(axisOldest, axisHidden)}
-              style={{ fontFamily:"var(--font-mono)", fontSize:"var(--t-caption)", color:"var(--text-faint)" }}>
-              {t.lens.axisMetaFrom(lensChain.length, axisOldest)}
-            </span>
-          )}
-        </div>
-        <ol style={{ listStyle:"none", margin:0, padding:0, opacity: vis ? 1 : 0.55,
-          transition: reduceMotion ? "none" : "opacity var(--dur-2) var(--ease-standard)" }}>
-          {rows.map(({row,gap,gapFrom,gapTo}, i) => (
-            <React.Fragment key={row.version}>
-              <TimelineRow row={row} t={t} go={go} last={i===rows.length-1 && gap===0 && !(lens && axisHidden>0)} />
-              {gap>0 && <TimelineGap note={(lens ? t.lens.gap : t.gapNote)(gap, gapFrom, gapTo)} />}
-            </React.Fragment>
-          ))}
-          {lens && axisHidden > 0 && <TimelineGap note={t.lens.axisStart(axisOldest, axisHidden)} />}
-        </ol>
+/* A link that routes in place on a plain click and stays a link for everything else (new tab, copy). */
+function RouteLink({ to, locale, go, className, title, children }) {
+  return <a className={className} title={title} href={routeToHash(to, locale)}
+    onClick={(e)=>{ if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); go(to); }}>{children}</a>;
+}
+/* chain: newest first -> [{ key: "2026-12", versions, changed, models, items }] with items
+   { row } · { quiet: [row…] } · { gap: [count, oldest, newest] } */
+function timelineMonths(chain) {
+  const index = new Map(DATA.INDEX.map((r, i) => [r.version, i]));
+  const monthOf = (r) => (DATA.INDEX[index.get(r.version)].released || "").slice(0, 7);
+  const months = [];
+  let key = chain.map(monthOf).find(Boolean) || "";
+  chain.forEach((row, i) => {
+    const own = monthOf(row); if (own && own < key) key = own;   // an undated version stays with its neighbour
+    let m = months[months.length-1];
+    if (!m || m.key !== key) months.push(m = { key, versions:0, changed:0, models:[], items:[] });
+    const last = m.items[m.items.length-1], model = shortModel(row.model);
+    m.versions++;
+    if (m.models[0] !== model) m.models.unshift(model);
+    if (!row.delta || Object.keys(row.delta).length || row.sourceSwitch) { m.changed += row.delta ? 1 : 0; m.items.push({ row }); }
+    else if (last && last.quiet) last.quiet.push(row);
+    else m.items.push({ quiet:[row] });
+    const older = chain[i+1], a = index.get(row.version), b = older ? index.get(older.version) : a+1;
+    if (b-a > 1) m.items.push({ gap:[b-a-1, DATA.INDEX[b-1].version, DATA.INDEX[a+1].version] });
+  });
+  return months;
+}
+const monthTop = (key) => { const el = document.getElementById("month-" + key); return el ? el.getBoundingClientRect().top : null; };
+/* The month under the bar; at the end of the page the last one, which may never get that far up. */
+function monthInView(months) {
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) return months[months.length-1].key;
+  return (months.filter(m => monthTop(m.key) <= HEAD + BAR + 4).pop() || months[0]).key;
+}
+function useMonthInView(months) {
+  const [key, setKey] = React.useState(months[0].key);
+  React.useEffect(() => {
+    let frame = 0;
+    const read = () => { frame = 0; setKey(monthInView(months)); };
+    const on = () => { frame = frame || requestAnimationFrame(read); };
+    on();
+    window.addEventListener("scroll", on, { passive:true }); window.addEventListener("resize", on);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", on); window.removeEventListener("resize", on); };
+  }, [months]);
+  return key;
+}
+function MonthSelect({ months, name, onJump, t }) {
+  return (
+    <select className="tl-jump" aria-label={t.months.jump} value={useMonthInView(months)} onChange={(e)=>onJump(e.target.value)}>
+      {months.map(m => <option key={m.key} value={m.key}>{name(m.key)}</option>)}
+    </select>
+  );
+}
+function MonthRail({ months, name, onJump, t }) {
+  const here = useMonthInView(months);
+  return (
+    <nav className="tl-rail" aria-label={t.months.title}>
+      {months.map(m => (
+        <button key={m.key} aria-current={m.key === here ? "true" : undefined} onClick={()=>onJump(m.key)}>
+          {name(m.key)}<span title={t.months.meta(m.versions, m.changed)}>{m.changed}</span>
+        </button>))}
+    </nav>
+  );
+}
+function TimelineView({ t, locale, go, lens, back }) {
+  const chain = React.useMemo(() => lens ? ((DATA.LENSES || {})[lens] || []) : DATA.INDEX.filter(r => r.result !== "fail" && !r.aux), [lens]);
+  const months = React.useMemo(() => timelineMonths(chain), [chain]);
+  const { month, monthShort, day } = React.useMemo(() => {
+    const of = (options) => { const f = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-GB", { timeZone:"UTC", ...options }); return (iso) => iso ? f.format(new Date(iso)) : ""; };
+    return { month: of({ month:"long", year:"numeric" }), monthShort: of({ month:"short", year:"numeric" }), day: of({ month:"short", day:"numeric" }) };
+  }, [locale]);
+  const axis = lens || "default";
+  const oldest = chain.length ? chain[chain.length-1].version : null;
+  const before = lens && oldest ? DATA.INDEX.filter(r => r.result !== "fail" && !r.aux && semverKey(r.version) < semverKey(oldest)).length : 0;
+
+  const toMonth = (key) => { const top = monthTop(key); if (top != null) window.scrollTo(0, top + window.scrollY - HEAD - BAR); };
+  const jump = (key) => { toMonth(key); const el = document.getElementById("month-" + key); if (el) el.querySelector("h2").focus({ preventScroll:true }); };
+  // Back from a version page: where the reader was. Another axis: the same month, or the nearest it has.
+  const keep = React.useRef(null);
+  const switchAxis = (v) => { keep.current = months.length && monthTop(months[0].key) <= HEAD + BAR ? monthInView(months) : null; go({ view:"timeline", ...(v ? { lens:v } : {}) }, "stay"); };
+  React.useLayoutEffect(() => {
+    if (keep.current) toMonth((months.find(m => m.key <= keep.current) || months[months.length-1]).key);
+    else if (back) window.scrollTo(0, timelineY[axis] || 0);
+    keep.current = null;
+    const save = () => { timelineY[axis] = window.scrollY; };
+    window.addEventListener("scroll", save, { passive:true });
+    return () => window.removeEventListener("scroll", save);
+  }, [axis]);
+
+  return (
+    <div className="tl">
+      <section className="tl-hero">
+        <h1>{t.tagline}</h1>
+        <p className="tl-lead">{t.intro}</p>
+        <p className="tl-fine">{t.versionsCaptured(DATA.COUNTS.ok, DATA.COUNTS.total)} · {inlineCode(t.captureBanner)}</p>
       </section>
+      <div className="tl-bar">
+        <SegmentedControl size="sm" value={lens || ""} onChange={switchAxis}
+          options={[{ value:"", label:t.lens.default }, { value:"sonnet", label:"Sonnet" }, { value:"haiku", label:"Haiku" }, { value:"fable", label:"Fable" }]} />
+        {before > 0 && <span className="tl-axis" title={t.lens.axisStart(oldest, before)}>{t.lens.axisMetaFrom(chain.length, oldest)}</span>}
+        {months.length > 1 && <MonthSelect months={months} name={monthShort} onJump={jump} t={t} />}
+      </div>
+      <div className="tl-cols">
+        <div>
+          {months.map(m => (
+            <section key={m.key} id={"month-" + m.key}>
+              {m.key && (
+                <header className="tl-month">
+                  <h2 tabIndex={-1}>{month(m.key)}</h2>
+                  <span>{t.months.meta(m.versions, m.changed)}</span>
+                  <span className="tl-models">{m.models.join(" → ")}</span>
+                </header>)}
+              <ol>
+                {m.items.map((it, i) => it.row
+                  ? <TimelineRow key={it.row.version} row={it.row} lens={lens} t={t} locale={locale} go={go} day={day} />
+                  : <TimelineQuiet key={i} quiet={it.quiet} gap={it.gap} lens={lens} t={t} locale={locale} go={go} />)}
+              </ol>
+            </section>))}
+          {before > 0 && <ol><TimelineQuiet note={t.lens.axisStart(oldest, before)} gap /></ol>}
+        </div>
+        {months.length > 1 && <MonthRail months={months} name={month} onJump={jump} t={t} />}
+      </div>
     </div>
   );
 }
-function TimelineGap({ note }) {
+const rowRoute = (row) => ({ view:"explorer", version:row.version, ...(row.sample && row.sample !== "canonical" ? { capture:row.sample } : {}) });
+function TimelineRow({ row, lens, t, locale, go, day }) {
+  const kind = noteKind(row), released = row.released || (DATA.INDEX.find(r => r.version === row.version) || {}).released;
+  // what the badges shorten, and what the notes say
+  const more = [row.handover && t.lens.handoverTitle, row.sourceSwitch && t.lens.pinnedTitle, ...deltaBadges(row.delta, t.delta).map(b => b.title),
+    ...(kind ? [t.notes.tip[kind], ...row.notes.map(id => "• " + noteTitle(id, t))] : [])].filter(Boolean).join("\n");
   return (
-    <li style={{ position:"relative", padding:"7px 14px 7px 30px" }}>
-      <span style={{ position:"absolute", left:14, top:0, bottom:0, width:2, background:"repeating-linear-gradient(var(--line-strong) 0 3px, transparent 3px 7px)" }} />
-      <span style={{ display:"inline-flex", alignItems:"center", gap:8, fontFamily:"var(--font-ui)", fontSize:"var(--t-caption)", color:"var(--text-faint)" }}>
-        <Icon name="slash" size={13} />
-        {note}
+    <li className="tl-row">
+      <RouteLink className="tl-version" to={rowRoute(row)} locale={locale} go={go} title={more || undefined}>{row.version}</RouteLink>
+      <span className="tl-what">
+        <DeltaSummary delta={row.delta} labels={t.delta} muted={row.notes_whole} />
+        {row.sourceSwitch && <span className="tl-note">{t.lens.pinned}</span>}
+        {kind && <span className="tl-note">{t.notes.badge[kind]}</span>}
       </span>
+      {released && <time className="tl-day" dateTime={released}>{day(released)}</time>}
     </li>
   );
 }
-function TimelineRow({ row, t, go, last }) {
-  const fail = row.result === "fail";
-  const li = row.lensInfo || null;
-  const rowTarget = li && li.sample !== "canonical"
-    ? { view:"explorer", version:row.version, capture:li.sample }
-    : { view:"explorer", version:row.version };
-  const [hover, setHover] = React.useState(false);
-  /* Stretched-button pattern: the row's primary action is a full-bleed sibling
-     button UNDER the visual content (interactive elements must not nest), and
-     the variant shortcut is a real sibling button layered back on top — both
-     keyboard-reachable, in DOM order row → variant. */
+/* A line without a change of its own: versions equal to the one before them, or a stretch without samples. */
+function TimelineQuiet({ quiet, gap, note, lens, t, locale, go }) {
+  if (gap) return <li className="tl-row tl-quiet tl-gap"><span className="tl-note">{note || (lens ? t.lens.gap : t.gapNote)(...gap)}</span></li>;
   return (
-    <li style={{ position:"relative" }}>
-      <button disabled={fail} onClick={()=>go(rowTarget)}
-        aria-label={fail ? `${row.version} — ${t.noCapture}` : `${row.version} · ${shortModel(row.model)}${li ? ` · ${li.lens}` : ""}`}
-        onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)}
-        style={{ position:"absolute", inset:0, width:"100%", border:"none", borderRadius:"var(--radius-3)",
-          background: hover && !fail ? "var(--surface-well)" : "transparent", cursor: fail ? "default" : "pointer",
-          transition:"background var(--dur-2) var(--ease-standard)" }} />
-      <div style={{ position:"relative", pointerEvents:"none", display:"grid", gridTemplateColumns:"150px 120px 1fr auto", alignItems:"center", gap:18,
-        width:"100%", textAlign:"left", padding:"15px 14px 15px 30px", opacity: fail ? 0.55 : 1 }}>
-        {/* spine */}
-        <span style={{ position:"absolute", left:14, top:0, bottom: last?"50%":0, width:2, background:"var(--line-hairline)" }} />
-        <span style={{ position:"absolute", left:9, top:"50%", transform:"translateY(-50%)", width:12, height:12, borderRadius:"50%",
-          background:"var(--bg-app)", border:`2px solid ${fail?"var(--line-strong)":"var(--brand)"}`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-          {!fail && <span style={{ width:4, height:4, borderRadius:"50%", background:"var(--brand)" }} />}
-        </span>
-        <span style={{ display:"flex", alignItems:"center", gap:10 }}>
-          <VersionChip version={row.version} status={fail?"fail":row.aux?"aux":"ok"} size="md" />
-          {row.aux && <Badge tone="accent">{t.auxiliary}</Badge>}
-        </span>
-        <span style={{ fontFamily:"var(--font-mono)", fontSize:"var(--t-code-sm)", color:"var(--text-faint)", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{fail ? "" : shortModel(row.model)}</span>
-        <span>
-          {fail
-            ? <span style={{ display:"inline-flex", alignItems:"center", gap:7, fontFamily:"var(--font-ui)", fontSize:"var(--t-sm)", color:"var(--text-faint)" }}><Icon name="slash" size={14} /> {t.noCapture}</span>
-            : <span style={{ display:"inline-flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-                {li && li.handover && <span title={t.lens.handoverTitle}><Badge tone="accent" mono>{li.handover.from} → {li.handover.to}</Badge></span>}
-                {li && li.sourceSwitch && <span title={t.lens.pinnedTitle}><Badge tone="neutral">{t.lens.pinned}</Badge></span>}
-                <DeltaSummary delta={row.delta} labels={t.delta} muted={row.notes_whole} />
-                {noteKind(row) && (
-                  <button onClick={()=>go(rowTarget)}
-                    title={[t.notes.tip[noteKind(row)], ...row.notes.map(id => "• " + noteTitle(id, t))].join("\n")}
-                    style={{ pointerEvents:"auto", cursor:"pointer", display:"inline-flex", border:"none", background:"none", padding:0 }}>
-                    <Badge tone={noteKind(row) === "all" ? "accent" : "neutral"}>{t.notes.badge[noteKind(row)]}</Badge>
-                  </button>
-                )}
-              </span>}
-        </span>
-        <span style={{ display:"flex", alignItems:"center", gap:12, justifySelf:"end" }}>
-          {/* Variant badges: up to 3 shown (data layer orders real alternate
-              models first), the rest collapse into +N → explorer's CAPTURES. */}
-          {!fail && row.variants && row.variants.length > 0 && (()=>{
-            /* Under a lens the row already IS the family sample (model column +
-               route say so) — drop that badge; the rest remain as jump points
-               to the OTHER axes. */
-            const all = ((DATA.VERSIONS[row.version]||{}).variants || []).filter(va => !li || va.id !== li.sample);
-            const shown = all.slice(0, 3), hidden = all.slice(3);
-            const vbStyle = { pointerEvents:"auto", cursor:"pointer", display:"inline-flex", border:"none", background:"none", padding:0 };
-            const dim = (e)=>{ e.currentTarget.style.opacity="0.72"; }, undim = (e)=>{ e.currentTarget.style.opacity="1"; };
-            return (<React.Fragment>
-              {shown.map(va => (
-                <button key={va.id} onClick={()=>go({ view:"explorer", version:row.version, capture:va.id })}
-                  title={`${t.captures} · ${shortModel(va.model_in_request)}`}
-                  style={vbStyle} onMouseEnter={dim} onMouseLeave={undim}>
-                  <Badge tone="brand" mono>⎇ {shortModel(va.model_in_request)}</Badge>
-                </button>
-              ))}
-              {hidden.length > 0 && (
-                <button onClick={()=>go({ view:"explorer", version:row.version })}
-                  title={`${t.captures} · ${hidden.map(va=>shortModel(va.model_in_request)).join(", ")}`}
-                  style={vbStyle} onMouseEnter={dim} onMouseLeave={undim}>
-                  <Badge tone="brand" mono>+{hidden.length}</Badge>
-                </button>
-              )}
-            </React.Fragment>);
-          })()}
-          {!fail && <Badge tone="neutral" mono>{row.tools_count} {t.toolsCount}</Badge>}
-          {!fail && <Icon name="chevR" size={16} style={{ color: hover ? "var(--brand)" : "var(--text-faint)" }} />}
-        </span>
-      </div>
+    <li className="tl-row tl-quiet">
+      {quiet.map(r => <RouteLink key={r.version} to={rowRoute(r)} locale={locale} go={go}>{r.version}</RouteLink>)}
+      <span className="tl-note">{t.months.quiet(quiet.length)}</span>
     </li>
   );
 }
@@ -888,7 +878,7 @@ function BackBar({ t, go, prev, next, prevRoute, nextRoute, backRoute, homeLens 
     : { label: t.backToTimeline, route: { view:"timeline", ...(homeLens ? { lens: homeLens } : {}) } };
   return (
     <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-      <Button variant="ghost" size="sm" iconLeft={<Icon name="arrowL" size={15} />} onClick={()=>go(back.route)}>{back.label}</Button>
+      <Button variant="ghost" size="sm" iconLeft={<Icon name="arrowL" size={15} />} onClick={()=>go(back.route, back.route.view === "timeline" ? "back" : undefined)}>{back.label}</Button>
       <div style={{ flex:1 }} />
       {prev && <VersionChip version={prev} size="sm" onClick={()=>go(prevRoute || { view:"explorer", version:prev })} />}
       {next && <VersionChip version={next} size="sm" onClick={()=>go(nextRoute || { view:"explorer", version:next })} />}
@@ -1918,6 +1908,7 @@ function App() {
   // localStorage access can throw (e.g. Chromium "block all cookies", some
   // file:// configurations) — reads must be as guarded as the writes below.
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const goneBack = React.useRef(false);
   const [locale, setLocale] = React.useState(init.locale || lsGet("lineage-locale") || "en");
   // First visit follows the OS scheme; an explicit toggle persists and wins.
   const [theme, setTheme] = React.useState(lsGet("lineage-theme") ||
@@ -1934,7 +1925,8 @@ function App() {
   }, [route, locale]);
   // hash → state (back/forward, hand-edited or shared links)
   React.useEffect(()=>{
-    const on = ()=>{ const { locale: l, route: r } = parseHash(); setRoute(prev => JSON.stringify(prev)===JSON.stringify(r) ? prev : r); if (l) setLocale(l); };
+    const on = ()=>{ const { locale: l, route: r } = parseHash(); if (l) setLocale(l);
+      if (JSON.stringify(navRef.current.cur) !== JSON.stringify(r)) { goneBack.current = true; setRoute(r); } };
     window.addEventListener("hashchange", on);
     return ()=>window.removeEventListener("hashchange", on);
   }, []);
@@ -1942,14 +1934,15 @@ function App() {
     const h = (e)=>{ if(e.key==="/" && !search && !/input|select|textarea/i.test(e.target.tagName)){ e.preventDefault(); setSearch(true);} if(e.key==="Escape") setSearch(false); };
     window.addEventListener("keydown", h); return ()=>window.removeEventListener("keydown", h);
   }, [search]);
-  const go = (r)=>{ setRoute(r); window.scrollTo({ top:0 }); };
+  // scroll: to the top, unless the timeline takes care of it — "back" returns to the reader's place, "stay" keeps the month
+  const go = (r, scroll)=>{ goneBack.current = scroll === "back"; setRoute(r); if (!scroll) window.scrollTo({ top:0 }); };
 
   return (
     <div style={{ minHeight:"100dvh", display:"flex", flexDirection:"column" }}>
       <SkipLink t={t} />
       <Header t={t} route={route} go={go} locale={locale} setLocale={setLocale} theme={theme} setTheme={setTheme} onSearch={()=>setSearch(true)} />
       <main id="main" tabIndex={-1} style={{ flex:1, outline:"none" }}>
-        {route.view==="timeline" && <TimelineView t={t} go={go} lens={route.lens} />}
+        {route.view==="timeline" && <TimelineView t={t} locale={locale} go={go} lens={route.lens} back={goneBack.current} />}
         {route.view==="explorer" && <ExplorerView t={t} locale={locale} version={route.version} capture={route.capture} go={go} backRoute={cameFromCompare} homeLens={cameFromLens} />}
         {route.view==="compare" && <CompareView t={t} locale={locale} from={route.from} to={route.to} go={go} focus={route.focus} />}
         {route.view==="anatomy" && <AnatomyView t={t} />}

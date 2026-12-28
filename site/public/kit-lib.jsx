@@ -171,7 +171,7 @@ function SegmentedControl({ options=[], value, onChange, size="md", style }) {
     <div role="group" style={{ display:"inline-flex", padding:"2px", gap:"2px", background:"var(--surface-well)",
       border:"1px solid var(--line-hairline)", borderRadius:"var(--radius-2)", ...style }}>
       {options.map(o=>{ const on=o.value===value; return (
-        <button key={o.value} title={o.title} onClick={()=>onChange&&onChange(o.value)} style={{ display:"inline-flex", alignItems:"center",
+        <button key={o.value} aria-pressed={on} title={o.title} onClick={()=>onChange&&onChange(o.value)} style={{ display:"inline-flex", alignItems:"center", whiteSpace:"nowrap",
           justifyContent:"center", gap:"6px", height:h, padding:"0 12px", border:"1px solid "+(on?"var(--line-hairline)":"transparent"),
           borderRadius:"var(--radius-1)", background:on?"var(--surface-card)":"transparent", boxShadow:on?"var(--shadow-sm)":"none", cursor:"pointer",
           fontFamily:"var(--font-ui)", fontSize:fs, fontWeight:on?"var(--w-semibold)":"var(--w-medium)", letterSpacing:"var(--track-ui)",

@@ -33,7 +33,7 @@ export function SegmentedControl({ options = [], value, onChange, size = "md", s
             title={o.title || undefined}
             onClick={() => select(o.value)}
             style={{
-              display: "inline-flex", alignItems: "center", justifyContent: "center",
+              display: "inline-flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap",
               gap: "6px", height: h, padding: "0 12px",
               border: "1px solid " + (on ? "var(--line-hairline)" : "transparent"),
               borderRadius: "var(--radius-1)",

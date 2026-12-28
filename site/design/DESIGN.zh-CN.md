@@ -24,7 +24,7 @@ Lineage 是一个**只读、100% 静态**的教学网站。它的全部职责就
 - **System prompts** —— 带有 `<system-reminder>` 标签、markdown 与实例演示的长段等宽文本。保留空白；折叠过长的小节。
 - **Tool definitions** —— `name`、`description`，以及美化打印的 `input_schema`（JSON Schema）。
 - **Version metadata** —— 模型、HTTP 状态、头部摘要。
-- **Timeline** —— 按 semver 顺序排列的每个版本，附一行"改了什么"。
+- **Timeline** —— 全部版本，最新在前、按发布月份分组，附一行"改了什么"。
 - **Diffs** —— 系统提示上的行级 add/remove；工具的 add/remove/modify。
 
 ---
@@ -53,13 +53,12 @@ Lineage 的字体系统与站点的信息架构一一对应 —— 后者同时�
 - **Person：** 谨慎地以**"you"**称呼读者；优先使用描述性的、非人称的标签（"System prompt"、"15 tools"、"Changed since 2.0.12"）。绝不用 "we"。
 - **Casing：** 处处使用 **Sentence case** —— 标题、按钮、标签。唯一的大写是**上线眉题（overline/eyebrow）**（拉开字距的大写，如 `SYSTEM PROMPT`）以及等宽元数据键名。绝不用 Title Case 按钮。
 - **Numbers are facts, not decoration.** 屏幕上的每个数字都是真实的、来自语料（`15 tools`、`+1,284 chars`、`2.1.38`）。没有杜撰的统计，没有虚荣指标。
-- **"What changed" is generated, never written.** 构建过程会发出一个结构化的、与语言环境无关的增量（`{ tools_added, tools_removed, system_chars_delta, model_changed }`）。UI 通过带有恰当复数处理的模板，将其渲染为一个本地化的句子。
+- **"What changed" is generated, never written.** 构建过程会发出一个结构化的、与语言环境无关的增量（`{ tools_added, tools_removed, system_chars_delta, model_changed }`）。UI 将其渲染为本地化的徽章，**逐一点名**改了什么，而不只是计数；delta 的每个键都有对应的徽章，因此有变化的行绝不会读作"无变化"。
   *渲染示例：*
-  - en：`Added 2 tools · 1 modified · +1,284 chars in the system prompt`
-  - en（单数）：`Added 1 tool · model changed`
-  - zh：`新增 2 个工具 · 修改 1 个 · 系统提示 +1,284 字符`
+  - en：`+ListAgents` `~Bash` `effort high → medium` `~prompt # Memory +299 chars` `~context: skills`
+  - zh：`+ListAgents` `~Bash` `effort high → medium` `~系统提示 # Memory +299 字符` `~上下文: 技能`
 - **Diff language is directional and terse：** `Added`、`Removed`、`Modified`、`Unchanged`。
-- **Failures are stated plainly, never alarmingly：** "No capture for this version."。timeline 仍会显示该版本；它只是被淡化且不可交互。
+- **Failures are stated plainly, never alarmingly：** "No capture for this version."。timeline 在该处显示一个缺口标记。
 - **No emoji. No exclamation marks.** 语气是档案式的平静。标点是用于行内分隔的间隔号（`·`）和用于范围的 en-dash。
 - **Tense：** 文物用现在时（"This version sends 15 tools"），事件用过去时（"Removed in 2.1.0"）。
 
@@ -109,6 +108,7 @@ Lineage 的字体系统与站点的信息架构一一对应 —— 后者同时�
 **Runtime root**（`../public/`）
 - `index.html` —— 站点入口（链接 `styles.css`，启动应用；favicon = 品牌标记）。
 - `styles.css` —— 全局入口（仅 import）。消费方链接此文件。
+- `layout.css` —— 内联样式无法表达的布局：页眉与时间线，以及二者如何适配屏幕（断点 1000、760、640、380、350px）。
 - `App.jsx` · `kit-lib.jsx` · `locales.jsx`（外加生成的 `data.js` · `changelog-data.js` · `changelog-zh.js`，已 gitignore）。
 
 **This dir**（`design/`）
@@ -137,12 +137,12 @@ radii & elevation）、brand（logo / voice）。
 （en + zh 外壳包）、`App.jsx`（页头、timeline、版本浏览器、compare/diff、搜索覆盖层、anatomy）、`changelog-data.js`（由 `../../corpus/changelog/` 中的官方 changelog 快照生成 —— 逐字保留的条目 + 生成的分类计数，仅限语料中的版本）、`changelog-zh.js`（由 `../i18n/changelog-zh.map.json` 生成 —— 经审校的构建期翻译，按条目英文回退；无运行时翻译）。
 
 站点视图：
-- **Timeline** —— 仅主线 ok 版本（auxiliary + no-capture 已折叠），每一行是一条结构化的"改了什么"；被隐藏的范围会显示一个"N versions not captured"缺口标记；chips/items 可点击直达对应的 Compare 小节。如果某一行的变化在 `corpus/annotations.json` 中有解释——服务端灰度、逐次采集的开关、账号状态、采集产物——或者被采集周期的对照 / 重采判定为服务端或不稳定（`attribution.json`），该行会带一个标注徽标（全部如此时为"非版本变化"并淡化摘要；部分如此时为"含非版本变化"；仅有附注时为"附注"）；Explorer 的变更内容框与 Compare（相邻版本时）会列出这些标注及其结论类型。
-- **Explorer** —— 六个标签页，分组为 **Request**（System prompt · Messages · Tools · Params）、**Response**，以及 **Changelog** —— 该版本的官方发行说明，逐字引用自 `anthropics/claude-code` 的 CHANGELOG.md。英文条目是研究对象，保持权威地位；zh 语言环境显示经审校的构建期翻译，带 译文/原文 切换（未翻译的条目按条回退到英文）。生成的摘要行（"3 added · 5 fixed" / "新增 3 · 修复 5"）以及外壳照常本地化。在官方 changelog 中缺席的版本会得到一个平静的"no entry"状态（文案绝不声称该发行被跳过 —— 快照无从得知）。Params 持有 model / max_tokens / temperature / stream / `output_config.effort` / `diagnostics` / `metadata.user_id`（已掩码） / beta 集 / `context_management`。Messages 逐字渲染，并附一个 Message 结构签名（reminder kinds · blocks · probe · cache breaks）。Response 持有 http_status / regime / 模型**回复**+ `stop_reason` / 完整 `usage` / 头部摘要。当某个版本携带模型变体（例如一次 Fable 5 捕获）时，一个 **captures** 切换可在默认 ⇄ 变体之间切换，且一个模型轴 diff 面板只高亮模型驱动的变更（与版本轴 diff 正交）。
+- **Timeline** —— 仅主线 ok 版本，按发布月份分组（`../../corpus/releases.json`），旁边是月份索引（较小的屏幕上为下拉选择）。每一行是一个版本及其结构化的"改了什么"，逐一点名；整行链接到版本页，返回时回到原来的位置。连续无变化的版本合为一行；被隐藏的范围、以及在某条家族轴上没有样本的版本显示为缺口。模型标在月份旁，不再逐行重复。如果某一行的变化在 `corpus/annotations.json` 中有解释——服务端灰度、逐次采集的开关、账号状态、采集产物——或者被采集周期的对照 / 重采判定为服务端或不稳定（`attribution.json`），该行会带一个不显眼的标注（全部如此时为"非版本变化"；部分如此时为"含非版本变化"；仅有附注时为"附注"），相应变化的徽章会变淡；Explorer 的变更内容框与 Compare（相邻版本时）会列出这些标注及其结论类型。
+- **Explorer** —— 六个标签页，分组为 **Request**（System prompt · Messages · Tools · Params）、**Response**，以及 **Changelog** —— 该版本的官方发行说明，逐字引用自 `anthropics/claude-code` 的 CHANGELOG.md。英文条目是研究对象，保持权威地位；zh 语言环境显示经审校的构建期翻译，带 译文/原文 切换（未翻译的条目按条回退到英文）。生成的摘要行（"3 added · 5 fixed" / "新增 3 · 修复 5"）以及外壳照常本地化。在官方 changelog 中缺席的版本会得到一个平静的"no entry"状态（文案绝不声称该发行被跳过 —— 快照无从得知）。Params 持有 model / max_tokens / temperature / stream / `output_config.effort` / `diagnostics` / `metadata.user_id`（已掩码） / beta 集 / `context_management`，以及工具在名称、描述与 schema 之外携带的字段（`cache_control`、`eager_input_streaming` 等）。Messages 逐字渲染，并附一个 Message 结构签名（reminder kinds · blocks · probe · cache breaks）。Response 持有 http_status / regime / 模型**回复**+ `stop_reason` / 完整 `usage` / 头部摘要。当某个版本携带模型变体（例如一次 Fable 5 捕获）时，一个 **captures** 切换可在默认 ⇄ 变体之间切换，且一个模型轴 diff 面板只高亮模型驱动的变更（与版本轴 diff 正交）。
 - **Compare** —— 版本选择器在右上角（紧凑的自定义下拉）；一条粘性的 **Changes** 边栏（scroll-spy，可折叠为一个浮动按钮）为已变更的分组建立索引。Diffs：系统提示**按小节（by section）**（`# Heading` 块被归类为 added/removed/modified/unchanged，可下钻到行级 diff，可切换 unified）；工具（含某个被修改工具的 description 与 input_schema 的 before→after）；beta features；`max_tokens` / `effort`；以及**注入的消息上下文**（reminder kinds 的新增 / 移除 / 迁移、probe、块数）。没有变更的小节会被整段省略。一个收尾的 **changelog** 小节列出所比对跨度的官方发行说明（`(from, to]`，最新优先，与 explorer 相同的 译文/原文 切换）—— 载荷 diff 与陈述的发行说明同屏呈现。基于同一基底的两个版本（一次模型轴比对，例如 `2.1.170` vs `2.1.170@claude-fable-5-1m`）同样有效。
 - **Anatomy** —— 对请求体的一次性编辑性拆解，将每个部分指向其所在的标签页。
 
-> Data note：`data.js` 是构建产物，每当拉取新版本时就从 `../corpus/` 重新生成（manifest 的 `versions`/`failed`/`auxiliary_captures` 列表是真相来源，所以最新发行总会排到顶部）。构建过程会提取每个捕获请求的 `system` 块、`tools` 模式、`messages`（带 `cache_control` ttl）及其结构签名（reminder kinds 与其 `role@message` 或 `system[]` 位置、块数、probe、缓存断点）、`max_tokens`、`temperature`、`stream`、`output_config.effort`、`diagnostics`、`context_management`、解析出的 `Anthropic-Beta` 集，以及响应的 `reply` / `stop_reason` / 完整 `usage`；对共享的块/工具/messages 去重；并计算相邻**主线** ok 版本之间的结构化 `change_delta`（tools/beta 的 add-remove-modify、reminder kinds 的新增/移除/迁移及其位置、`<system-reminder>` 块数、system 提示词一级小节的新增/移除、`system_chars_delta`、`max_tokens`/`effort`/`model` 变更）。`COUNTS` 分别报告 `ok`（主捕获） / `aux` / `fail`，因此"captured"不包含 auxiliary。语料是异构的，并逐字呈现 —— 模型在演进（sonnet-4-5 → opus-4-5 → opus-4-6 → opus-4-7 → opus-4-8），`max_tokens` 在增长（在 2.1.77 从 32,000 → 64,000），beta 集在扩张，注入的上下文行也在增长（CLAUDE.md → session hook → skills → date → memory → user email → deferred tools）。
+> Data note：`data.js` 是构建产物，每当拉取新版本时就从 `../corpus/` 重新生成（manifest 的 `versions`/`failed`/`auxiliary_captures` 列表是真相来源，所以最新发行总会排到顶部）。构建过程会提取每个捕获请求的 `system` 块、`tools` 模式、`messages`（带 `cache_control` ttl）及其结构签名（reminder kinds 与其 `role@message` 或 `system[]` 位置、块数、probe、缓存断点）、`max_tokens`、`temperature`、`stream`、`output_config.effort`、`diagnostics`、`context_management`、解析出的 `Anthropic-Beta` 集，以及响应的 `reply` / `stop_reason` / 完整 `usage`；对共享的块/工具/messages 去重；并计算相邻**主线** ok 版本之间的结构化 `change_delta`（tools/beta 的 add-remove-modify、`cache_control` 等其他工具字段、reminder kinds 的新增/移除/迁移及其位置、文字有改动的注入上下文部分与 system 提示词一级小节、小节的新增/移除、消息布局、`<system-reminder>` 块数、billing 头字段、`system_chars_delta`、`model` 与各参数的变更）。`COUNTS` 分别报告 `ok`（主捕获） / `aux` / `fail`，因此"captured"不包含 auxiliary。语料是异构的，并逐字呈现 —— 模型在演进（sonnet-4-5 → opus-4-5 → opus-4-6 → opus-4-7 → opus-4-8），`max_tokens` 在增长（在 2.1.77 从 32,000 → 64,000），beta 集在扩张，注入的上下文行也在增长（CLAUDE.md → session hook → skills → date → memory → user email → deferred tools）。
 >
 > **Privacy：** 注入的上下文（CLAUDE.md、MEMORY.md、`.claude/` skills、`.mcp.json`、SessionStart hook）是安全的**占位样本数据（placeholder sample data）**，因此 messages 逐字渲染。语料就地脱敏（见 `../../sanitize/`），构建过程套用形状完全相同的规则 —— 操作者主目录**前缀** → `~`（保留尾部；只匹配 `os.homedir()`，因此语料中本来就有的示例路径如 `/Users/name/My Documents` 会保留）、操作者邮箱 → `<email>`（`@anthropic.com` 是语料内容，保留）、密钥 → `<token>`、注入的捕获日期 → `<date>`（仅当该值等于该版本的捕获当天时 —— 恒定的语料示例日期会保留）—— 并把每个 `metadata.user_id` 字段掩码为 `<key>(N chars)` 占位符，例如 `<user_id>(159 chars)`（保留 id 长度，隐藏值）。头部**完整发送**（denylist + mask，而非白名单）：易变/基础设施头部被丢弃（`Request-Id`、`Date`、`anthropic-ratelimit-*`、`cf-ray`、`x-client-request-id`、`x-claude-code-session-id`、`Content-Length`、`Host`、`Connection`、`Accept-Encoding`）；认证头部（`Authorization`、`X-Api-Key`、`Cookie`）被掩码为 `<masked>(N chars)`；其余每个头部逐字（脱敏后）发送 —— 整个语料中有 19 个不同名称，在 Params → Request headers 下展示。完全忽略：`tls`。在生产环境中，`data.js` 会被惰性获取，而非内联。
 

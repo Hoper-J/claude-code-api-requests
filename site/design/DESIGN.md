@@ -31,7 +31,8 @@ recreate — the design direction here is original, derived from the nature of t
 - **System prompts** — long monospace text with `<system-reminder>` tags, markdown, and worked examples. Preserve whitespace; collapse long sections.
 - **Tool definitions** — `name`, `description`, and pretty-printed `input_schema` (JSON Schema).
 - **Version metadata** — model, HTTP status, header summary.
-- **Timeline** — every version in semver order with a one-line "what changed."
+- **Timeline** — every version, newest first and grouped by month of release, with a
+  one-line "what changed."
 - **Diffs** — line-level add/remove on the system prompt; tool add/remove/modify.
 
 ---
@@ -76,14 +77,14 @@ The site's editorial chrome (everything *except* the corpus) follows these rules
   corpus (`15 tools`, `+1,284 chars`, `2.1.38`). No invented stats, no vanity metrics.
 - **"What changed" is generated, never written.** The build emits a structured,
   locale-agnostic delta (`{ tools_added, tools_removed, system_chars_delta, model_changed }`).
-  The UI renders it into a localized sentence via templates with proper pluralization.
+  The UI renders it into localized badges that **name** what changed instead of counting it;
+  every key of the delta gets one, so a row never reads "no change" when something did.
   *Example renderings:*
-  - en: `Added 2 tools · 1 modified · +1,284 chars in the system prompt`
-  - en (singular): `Added 1 tool · model changed`
-  - zh: `新增 2 个工具 · 修改 1 个 · 系统提示 +1,284 字符`
+  - en: `+ListAgents` `~Bash` `effort high → medium` `~prompt # Memory +299 chars` `~context: skills`
+  - zh: `+ListAgents` `~Bash` `effort high → medium` `~系统提示 # Memory +299 字符` `~上下文: 技能`
 - **Diff language is directional and terse:** `Added`, `Removed`, `Modified`, `Unchanged`.
 - **Failures are stated plainly, never alarmingly:** "No capture for this version." The
-  timeline still shows the version; it's just dimmed and non-interactive.
+  timeline shows a gap marker in its place.
 - **No emoji. No exclamation marks.** The tone is archival calm. Punctuation is a middot
   (`·`) for inline separation and an en-dash for ranges.
 - **Tense:** present for the artifact ("This version sends 15 tools"), past for events
@@ -178,6 +179,8 @@ crossed with a git-history viewer — never a SaaS dashboard.
 **Runtime root** (`../public/`)
 - `index.html` — site entry (links `styles.css`, boots the app; favicon = brand mark).
 - `styles.css` — global entry (import-only). Consumers link this.
+- `layout.css` — layout that inline styles can't express: header and timeline, and how they
+  follow the screen (breakpoints at 1000, 760, 640, 380 and 350px).
 - `App.jsx` · `kit-lib.jsx` · `locales.jsx` (+ generated `data.js` · `changelog-data.js` · `changelog-zh.js`, gitignored).
 
 **This dir** (`design/`)
@@ -214,14 +217,16 @@ corpus versions only), `changelog-zh.js` (generated from `../i18n/changelog-zh.m
 — reviewed build-time translations, per-bullet English fallback; no runtime translation).
 
 Site views:
-- **Timeline** — main ok versions only (auxiliary + no-capture folded), each row a
-  structured "what changed"; hidden ranges show a gap marker, and so do versions without a sample
-  on a family axis;
-  chips/items are click-through to the matching Compare section. A row whose changes
+- **Timeline** — main ok versions only, grouped by month of release
+  (`../../corpus/releases.json`), with the months as an index beside it (a picker on smaller
+  screens). Each row is a version with its structured "what changed", by name; it links to
+  the version page, and the way back leads to the same place. Runs of versions without a
+  change share a line, and hidden ranges or versions without a sample on a family axis show
+  as a gap. The model stands with the month, not on every row. A row whose changes
   `corpus/annotations.json` accounts for — server-side rollouts, per-capture toggles, account
   state, capture artifacts — or that the capture cycle's control / repeat found to be
-  server-side or unstable (`attribution.json`) carries a note badge ("not a version change" when that is all of
-  it, with the summary dimmed; "partly not the version"; "note"); the Explorer's what-changed
+  server-side or unstable (`attribution.json`) carries a quiet note ("not a version change" when that is all of
+  it; "partly not the version"; "note"), and the badges of those changes are dimmed; the Explorer's what-changed
   box and Compare (for adjacent versions) list the notes with their verdicts.
 - **Explorer** — six tabs grouped **Request** (System prompt · Messages · Tools · Params),
   **Response**, and **Changelog** — the version's official release notes, quoted verbatim
@@ -232,7 +237,8 @@ Site views:
   Versions absent from the official changelog get a calm "no entry" state (the copy never
   claims the release was skipped — the snapshot can't know). Params holds model /
   max_tokens / temperature / stream / `output_config.effort` / `diagnostics` /
-  `metadata.user_id` (masked) / beta set / `context_management`. Messages renders
+  `metadata.user_id` (masked) / beta set / `context_management`, and what tools carry besides
+  name, description and schema (`cache_control`, `eager_input_streaming`, …). Messages renders
   verbatim, with a Message-structure signature (reminder kinds · blocks · probe · cache
   breaks). Response holds http_status / regime / the model **reply** + `stop_reason` /
   full `usage` / header summary. When a version carries model variants (e.g. a Fable 5
@@ -260,9 +266,11 @@ Site views:
 > `diagnostics`, `context_management`, the parsed `Anthropic-Beta` set, and the response
 > `reply` / `stop_reason` / full `usage`; dedupes shared blocks/tools/messages; and
 > computes the structured `change_delta` between consecutive **main** ok versions
-> (tools/beta add-remove-modify, reminder kinds added/removed/moved with their location,
-> `<system-reminder>` block count, level-1 system-prompt sections added/removed,
-> `system_chars_delta`, `max_tokens`/`effort`/`model` changes). `COUNTS` reports `ok` (main captures) / `aux` / `fail` separately, so
+> (tools/beta add-remove-modify, other tool fields such as `cache_control`, reminder kinds
+> added/removed/moved with their location, parts of the injected context and level-1
+> system-prompt sections whose text changed, sections added/removed, the message layout,
+> `<system-reminder>` block count, billing-header fields, `system_chars_delta`, `model` and
+> parameter changes). `COUNTS` reports `ok` (main captures) / `aux` / `fail` separately, so
 > "captured" excludes auxiliary. The corpus is heterogeneous and shown verbatim — models
 > evolve (sonnet-4-5 → opus-4-5 → opus-4-6 → opus-4-7 → opus-4-8), `max_tokens` grows (32,000 → 64,000 at 2.1.77), the beta set
 > expands, and the injected-context line grows (CLAUDE.md → session hook → skills → date →

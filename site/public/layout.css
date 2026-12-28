@@ -1,0 +1,126 @@
+/* ============================================================
+   Lineage — page layout that inline styles can't express: the
+   header and the timeline, and how both follow the screen.
+   ============================================================ */
+
+/* ---- Header (60px high; HEAD in App.jsx) ---- */
+.hdr {
+  display: flex; align-items: center; gap: clamp(8px, 1.6vw, 20px);
+  max-width: var(--container); height: 60px; margin: 0 auto; padding: 0 24px;
+}
+.hdr-nav { display: flex; gap: 4px; margin-left: 8px; }
+.hdr-search {
+  display: inline-flex; align-items: center; gap: 8px;
+  width: clamp(120px, 23vw, 280px); min-width: 0; height: 34px; padding: 0 10px;
+}
+.hdr-switch { display: inline-flex; }
+
+/* ---- Timeline ---- */
+.tl { max-width: var(--container); margin: 0 auto; padding: 0 24px 80px; }
+.tl-hero { max-width: var(--measure-prose); padding: 48px 0 28px; }
+.tl-hero h1 { margin-bottom: 14px; font-size: clamp(2.1rem, 5.2vw, var(--t-display)); line-height: 1.05; }
+.tl-lead { font-family: var(--font-editorial); font-size: clamp(1.06rem, 2.4vw, var(--t-lead)); line-height: 1.5; color: var(--text-body); }
+.tl-fine { margin-top: 12px; font-size: var(--t-caption); line-height: 1.5; color: var(--text-faint); }
+
+/* the bar with the axes stays below the header (53px high; BAR in App.jsx) */
+.tl-bar {
+  position: sticky; top: 60px; z-index: 6;
+  display: flex; align-items: center; gap: 12px; height: 53px;
+  background: var(--bg-app); border-bottom: 1px solid var(--line-hairline);
+}
+.tl-axis { font-family: var(--font-mono); font-size: var(--t-caption); color: var(--text-faint); white-space: nowrap; }
+.tl-jump {
+  display: none; flex: 0 1 auto; min-width: 0; height: 30px; margin-left: auto; padding: 0 6px;
+  font: var(--w-medium) var(--t-sm) var(--font-ui); color: var(--text-body);
+  background: var(--surface-card); border: 1px solid var(--line-strong); border-radius: var(--radius-2);
+}
+
+.tl-cols { display: grid; grid-template-columns: minmax(0, 1fr) 168px; gap: 48px; }
+.tl-cols ol { list-style: none; margin: 0; padding: 0; }
+.tl-month { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 26px 12px 8px 30px; }
+.tl-month h2 { font-size: var(--t-h3); }
+.tl-month span { font-size: var(--t-caption); color: var(--text-faint); }
+.tl-month .tl-models { margin-left: auto; font-family: var(--font-mono); }
+
+/* a row: version, what changed, day; the whole row is the version's link */
+.tl-row {
+  position: relative;
+  display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; column-gap: 18px; align-items: baseline;
+  padding: 9px 12px 9px 30px;
+}
+.tl-row::before { content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
+.tl-row::after {
+  content: ""; position: absolute; left: 5px; top: 16px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--brand); box-shadow: 0 0 0 3px var(--bg-app);
+}
+.tl-version { font-family: var(--font-mono); font-size: var(--t-sm); font-weight: var(--w-semibold); color: var(--text-strong); }
+.tl-version:hover { text-decoration: none; }
+.tl-version::after { content: ""; position: absolute; inset: 0 0 0 22px; z-index: 1; border-radius: var(--radius-2); transition: background var(--dur-2) var(--ease-standard); }
+.tl-version:hover::after { background: color-mix(in oklch, var(--ink-900) 5%, transparent); }
+.tl-version:focus-visible { box-shadow: none; }
+.tl-version:focus-visible::after { box-shadow: var(--focus-shadow); }
+.tl-what { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; min-width: 0; }
+.tl-day, .tl-note { font-size: var(--t-caption); color: var(--text-faint); }
+.tl-day { white-space: nowrap; }
+
+/* versions without a change, and stretches without a sample */
+.tl-quiet { display: flex; flex-wrap: wrap; gap: 2px 12px; padding-top: 5px; padding-bottom: 5px; }
+.tl-quiet::after { left: 7px; top: 12px; width: 5px; height: 5px; background: var(--line-strong); }
+.tl-quiet a { font-family: var(--font-mono); font-size: var(--t-caption); color: var(--text-muted); }
+.tl-quiet a:hover { color: var(--brand); }
+.tl-gap::before { background: repeating-linear-gradient(var(--line-strong) 0 3px, transparent 3px 7px); }
+.tl-gap::after { display: none; }
+
+/* the months, with the number of changed versions */
+.tl-rail { position: sticky; top: 113px; align-self: start; display: grid; max-height: calc(100vh - 113px); overflow-y: auto; padding: 24px 0; }
+.tl-rail button {
+  display: flex; justify-content: space-between; gap: 8px; padding: 4px 0 4px 10px; cursor: pointer; text-align: left;
+  font: var(--w-regular) var(--t-caption) / 1.4 var(--font-ui); color: var(--text-muted);
+  background: none; border: 0; border-left: 2px solid transparent;
+}
+.tl-rail button:hover { color: var(--brand); }
+.tl-rail button[aria-current] { color: var(--text-strong); font-weight: var(--w-semibold); border-left-color: var(--brand); }
+.tl-rail span { color: var(--text-faint); font-weight: var(--w-regular); font-variant-numeric: tabular-nums; }
+
+/* ---- Smaller screens ---- */
+@media (max-width: 1000px) {
+  .tl-cols { grid-template-columns: minmax(0, 1fr); }
+  .tl-rail { display: none; }
+  .tl-jump { display: block; }
+}
+@media (max-width: 760px) {
+  .hdr-search { flex: 0 0 34px; justify-content: center; padding: 0; }
+  .hdr-search span, .hdr-search kbd { display: none; }
+}
+@media (max-width: 640px) {
+  .hdr { gap: 3px; padding: 0 12px; }
+  .hdr-nav { gap: 0; margin-left: 0; }
+  .hdr-nav button { padding: 6px 5px !important; }
+  .hdr-github { display: none !important; }   /* also in the footer */
+  .hdr-switch [aria-pressed="true"] { display: none !important; }   /* only what one can switch to */
+  .hdr-switch button { padding: 0 8px !important; }
+  footer span { flex-wrap: wrap; }
+
+  .tl { padding: 0 16px 60px; }
+  .tl-hero { padding: 28px 0 18px; }
+  .tl-bar { gap: 8px; }
+  .tl-bar button { padding: 0 9px !important; }
+  .tl-axis { display: none; }
+  .tl-jump { font-size: 16px; }   /* below that, iOS zooms the page when the list opens */
+  .tl-month { padding-right: 0; }
+  .tl-month .tl-models { flex-basis: 100%; margin-left: 0; }
+  .tl-row { padding-right: 0; }
+  .tl-row:not(.tl-quiet) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+  .tl-row:not(.tl-quiet) .tl-what { grid-column: 1 / -1; grid-row: 2; }
+  .tl-quiet { padding-top: 0; padding-bottom: 0; }
+  .tl-quiet::after { top: 14px; }
+  .tl-quiet a, .tl-quiet .tl-note { padding: 7px 0; }   /* room for a fingertip */
+  .tl-what span { max-width: 100%; height: auto !important; min-height: 20px; white-space: normal !important; line-height: 1.35 !important; }
+}
+@media (max-width: 380px) {
+  .hdr-mark { display: none; }   /* "Timeline" next to it leads to the same page */
+}
+@media (max-width: 350px) {
+  .hdr-switch ~ .hdr-switch { display: none; }   /* the theme then follows the system */
+  .tl-bar button { padding: 0 6px !important; }
+}

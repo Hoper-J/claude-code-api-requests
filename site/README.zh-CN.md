@@ -14,6 +14,7 @@ site/
 │   ├── changelog-data.js      # 生成物(gitignored):官方 changelog 快照 → 逐字 bullets + 分类计数
 │   ├── changelog-zh.js        # 生成物(gitignored):校对译文映射 → 按版本数组(null=回退英文)
 │   ├── styles.css + tokens/   # 设计 token(oklch,light/dark)
+│   ├── layout.css             # 页眉与时间线的布局，以及小屏断点
 │   ├── assets/                # 品牌 SVG + 自托管 woff2 字体(无 Google Fonts 依赖)
 │   ├── vendor/                # 自托管 React + Babel(production min,零 CDN 依赖)
 │   └── _headers               # CF Pages 缓存契约(/data/v/*、字体、vendor immutable;index/latest 5min)
