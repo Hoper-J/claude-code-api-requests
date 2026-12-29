@@ -537,7 +537,8 @@ hr {
 /* —— layout.css —— */
 /* ============================================================
    Lineage — page layout that inline styles can't express: the
-   header and the timeline, and how both follow the screen.
+   header, the timeline, the version page and the compare page,
+   and how they follow the screen.
    ============================================================ */
 
 /* ---- Header (60px high; HEAD in App.jsx) ---- */
@@ -619,6 +620,26 @@ hr {
 .tl-rail button[aria-current] { color: var(--text-strong); font-weight: var(--w-semibold); border-left-color: var(--brand); }
 .tl-rail span { color: var(--text-faint); font-weight: var(--w-regular); font-variant-numeric: tabular-nums; }
 
+/* ---- Version page and compare page ---- */
+.page { max-width: var(--container); margin: 0 auto; padding: 32px 24px 96px; }
+.page-compare { padding-top: 36px; }
+.backbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.tabs { display: flex; flex-wrap: wrap; align-items: flex-end; border-bottom: 1px solid var(--line-hairline); }
+.tabs [role="tablist"] { flex-wrap: wrap; }
+.tabs-sep { align-self: stretch; width: 1px; margin: 0 14px; background: var(--line-hairline); }
+.change { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 14px; align-items: baseline; }
+.kv { display: grid; grid-template-columns: var(--kv-key) minmax(0, 1fr); }
+
+.cmp-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
+.cmp-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; align-items: start; margin-top: 28px; }
+.cmp-cols-rail { grid-template-columns: 240px minmax(0, 1fr); }
+.cmp-rail {
+  position: sticky; top: 84px; align-self: start; max-height: calc(100vh - 104px); overflow-y: auto;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding-right: 4px;
+}
+.cmp-item { display: grid; gap: 5px; padding: 9px 12px; }
+.diff-gap { padding: 5px 0 5px 64px; }
+
 /* ---- Smaller screens ---- */
 @media (max-width: 1000px) {
   .tl-cols { grid-template-columns: minmax(0, 1fr); }
@@ -628,6 +649,12 @@ hr {
 @media (max-width: 760px) {
   .hdr-search { flex: 0 0 34px; justify-content: center; padding: 0; }
   .hdr-search span, .hdr-search kbd { display: none; }
+
+  /* the index of the changes above the diffs instead of beside them, one line each */
+  .cmp-cols-rail { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .cmp-rail { position: static; max-height: none; padding-right: 0; }
+  .cmp-fold { display: none !important; }
+  .cmp-item { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; padding: 7px 12px; }
 }
 @media (max-width: 640px) {
   .hdr { gap: 3px; padding: 0 12px; }
@@ -637,6 +664,18 @@ hr {
   .hdr-switch [aria-pressed="true"] { display: none !important; }   /* only what one can switch to */
   .hdr-switch button { padding: 0 8px !important; }
   footer span { flex-wrap: wrap; }
+  .foot-sep { display: none; }
+
+  .page { padding: 20px 16px 60px; }
+  .backbar > button { height: auto !important; min-height: 28px; white-space: normal !important; text-align: left; }
+  .tabs-sep { display: none; }
+  .tabs-label { padding-left: 6px !important; }
+  .tabs [role="tab"] { padding: 9px 6px !important; font-size: var(--t-sm) !important; }
+  .change { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .kv { grid-template-columns: minmax(0, 45%) minmax(0, 1fr); }
+  .cmp-pick { margin-left: 0; }
+  .diff-numbers { display: none !important; }   /* a fifth of the line, for the text */
+  .diff-gap { padding-left: 26px; }
 
   .tl { padding: 0 16px 60px; }
   .tl-hero { padding: 28px 0 18px; }
@@ -2040,6 +2079,7 @@ function DiffLine({
       ...style
     }
   }, showNumbers && /*#__PURE__*/React.createElement("div", {
+    className: "diff-numbers",
     style: {
       display: "flex",
       borderRight: "1px solid var(--line-faint)"
@@ -2404,7 +2444,7 @@ function ChangelogEntry({
     key: i,
     style: {
       display: "grid",
-      gridTemplateColumns: "16px 1fr",
+      gridTemplateColumns: "16px minmax(0,1fr)",
       alignItems: "baseline"
     }
   }, /*#__PURE__*/React.createElement("span", {
@@ -4058,12 +4098,7 @@ function WhatChanged({
     const gJump = mkJump(g.focus);
     return /*#__PURE__*/React.createElement("div", {
       key: gi,
-      style: {
-        display: "grid",
-        gridTemplateColumns: "max-content 1fr",
-        gap: 14,
-        alignItems: "baseline"
-      }
+      className: "change"
     }, /*#__PURE__*/React.createElement("span", {
       style: {
         display: "inline-flex",
@@ -4196,11 +4231,7 @@ function ExplorerView({
   const clEntry = CHANGELOG.entries[version] || null;
   if (!detail || detail.result === "fail") {
     return /*#__PURE__*/React.createElement("div", {
-      style: {
-        maxWidth: "var(--container)",
-        margin: "0 auto",
-        padding: "40px 24px 80px"
-      }
+      className: "page"
     }, /*#__PURE__*/React.createElement(BackBar, {
       t: t,
       go: go,
@@ -4300,11 +4331,7 @@ function ExplorerView({
     count: clEntry ? clEntry.b.length : null
   }];
   return /*#__PURE__*/React.createElement("div", {
-    style: {
-      maxWidth: "var(--container)",
-      margin: "0 auto",
-      padding: "32px 24px 96px"
-    }
+    className: "page"
   }, /*#__PURE__*/React.createElement(BackBar, {
     t: t,
     go: go,
@@ -4420,6 +4447,9 @@ function ExplorerView({
     size: "sm",
     value: String(variantIdx),
     onChange: v => setVariantIdx(Number(v)),
+    style: {
+      flexWrap: "wrap"
+    },
     options: [{
       value: "-1",
       label: `${shortModel(detail.model)} · ${t.defaultCapture}`
@@ -4499,12 +4529,7 @@ function ExplorerView({
       marginTop: 24
     }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      alignItems: "flex-end",
-      gap: 0,
-      borderBottom: "1px solid var(--line-hairline)"
-    }
+    className: "tabs"
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -4512,6 +4537,7 @@ function ExplorerView({
       gap: 6
     }
   }, /*#__PURE__*/React.createElement("span", {
+    className: "tabs-label",
     style: {
       fontFamily: "var(--font-ui)",
       fontSize: "var(--t-micro)",
@@ -4529,12 +4555,7 @@ function ExplorerView({
       borderBottom: "none"
     }
   })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      alignSelf: "stretch",
-      width: 1,
-      background: "var(--line-hairline)",
-      margin: "0 14px"
-    }
+    className: "tabs-sep"
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -4549,12 +4570,7 @@ function ExplorerView({
       borderBottom: "none"
     }
   })), /*#__PURE__*/React.createElement("div", {
-    style: {
-      alignSelf: "stretch",
-      width: 1,
-      background: "var(--line-hairline)",
-      margin: "0 14px"
-    }
+    className: "tabs-sep"
   }), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -5115,11 +5131,7 @@ function BackBar({
     }
   };
   return /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: 12
-    }
+    className: "backbar"
   }, /*#__PURE__*/React.createElement(Button, {
     variant: "ghost",
     size: "sm",
@@ -5132,7 +5144,12 @@ function BackBar({
     style: {
       flex: 1
     }
-  }), prev && /*#__PURE__*/React.createElement(VersionChip, {
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      display: "inline-flex",
+      gap: 12
+    }
+  }, prev && /*#__PURE__*/React.createElement(VersionChip, {
     version: prev,
     size: "sm",
     onClick: () => go(prevRoute || {
@@ -5146,7 +5163,7 @@ function BackBar({
       view: "explorer",
       version: next
     })
-  }));
+  })));
 }
 /* ---------- small key/value table ---------- */
 function KVTable({
@@ -5163,9 +5180,9 @@ function KVTable({
     }
   }, rows.map(([k, v, note], i) => /*#__PURE__*/React.createElement("div", {
     key: i,
+    className: "kv",
     style: {
-      display: "grid",
-      gridTemplateColumns: `${keyWidth} 1fr`,
+      "--kv-key": keyWidth,
       borderTop: i ? "1px solid var(--line-faint)" : "none"
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -6365,11 +6382,7 @@ function CompareView({
   };
   const [railOpen, setRailOpen] = React.useState(true);
   return /*#__PURE__*/React.createElement("div", {
-    style: {
-      maxWidth: "var(--container)",
-      margin: "0 auto",
-      padding: "36px 24px 96px"
-    }
+    className: "page page-compare"
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -6379,12 +6392,7 @@ function CompareView({
       marginBottom: valid ? 14 : 0
     }
   }, /*#__PURE__*/React.createElement(Eyebrow, null, t.compareVersions), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: 12,
-      marginLeft: "auto"
-    }
+    className: "cmp-pick"
   }, /*#__PURE__*/React.createElement(Picker, {
     label: t.from,
     value: from,
@@ -6458,13 +6466,7 @@ function CompareView({
     row: pairRow(from, to),
     t: t
   })), !valid ? /*#__PURE__*/React.createElement(EmptyNote, null, t.cantCompare) : /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: 28,
-      display: "grid",
-      gridTemplateColumns: railOpen ? "240px minmax(0,1fr)" : "minmax(0,1fr)",
-      gap: 36,
-      alignItems: "start"
-    }
+    className: railOpen ? "cmp-cols cmp-cols-rail" : "cmp-cols"
   }, railOpen ? /*#__PURE__*/React.createElement(CompareOutline, {
     outline: outline,
     activeId: activeId,
@@ -6498,6 +6500,7 @@ function CompareView({
   })), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "grid",
+      gridTemplateColumns: "minmax(0,1fr)",
       gap: 26,
       minWidth: 0
     }
@@ -6920,18 +6923,8 @@ function CompareOutline({
 }) {
   if (!outline.length) return /*#__PURE__*/React.createElement("div", null);
   return /*#__PURE__*/React.createElement("nav", {
-    style: {
-      position: "sticky",
-      top: 84,
-      alignSelf: "start",
-      maxHeight: "calc(100vh - 104px)",
-      overflowY: "auto",
-      display: "grid",
-      gridTemplateColumns: "minmax(0,1fr)",
-      gap: 2,
-      paddingRight: 4
-    },
-    className: "lin-scroll"
+    className: "cmp-rail lin-scroll",
+    "aria-label": t.changeIndex
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -6950,6 +6943,7 @@ function CompareOutline({
       color: "var(--text-faint)"
     }
   }, t.changeIndex), onCollapse && /*#__PURE__*/React.createElement("button", {
+    className: "cmp-fold",
     onClick: onCollapse,
     title: t.collapse,
     style: {
@@ -6967,14 +6961,12 @@ function CompareOutline({
     const on = g.id === activeId;
     return /*#__PURE__*/React.createElement("button", {
       key: g.id,
+      className: "cmp-item",
       onClick: () => onJump(g.id),
       style: {
-        display: "grid",
-        gap: 5,
         width: "100%",
         minWidth: 0,
         textAlign: "left",
-        padding: "9px 12px",
         border: "none",
         borderLeft: `2px solid ${on ? "var(--brand)" : "transparent"}`,
         background: on ? "var(--surface-tint)" : "transparent",
@@ -7099,11 +7091,11 @@ function GapRow({
   t
 }) {
   return /*#__PURE__*/React.createElement("div", {
+    className: "diff-gap",
     style: {
       display: "flex",
       alignItems: "center",
       gap: 10,
-      padding: "5px 0 5px 64px",
       background: "var(--surface-well)",
       borderTop: "1px solid var(--line-faint)",
       borderBottom: "1px solid var(--line-faint)"
@@ -7177,6 +7169,14 @@ function Picker({
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+  // The list ends flush right with its button; where that would leave the screen, it starts flush left.
+  React.useLayoutEffect(() => {
+    const list = listRef.current;
+    if (open && list && list.getBoundingClientRect().left < 8) Object.assign(list.style, {
+      left: 0,
+      right: "auto"
+    });
+  }, [open]);
   return /*#__PURE__*/React.createElement("span", {
     ref: ref,
     style: {
@@ -7227,7 +7227,9 @@ function Picker({
       top: "calc(100% + 6px)",
       right: 0,
       zIndex: 30,
-      width: 160,
+      width: "max-content",
+      minWidth: 160,
+      maxWidth: "calc(100vw - 32px)",
       maxHeight: 280,
       overflowY: "auto",
       background: "var(--surface-card)",
@@ -7578,6 +7580,7 @@ function Footer({
     name: "rss",
     size: 13
   }), " ", t.footerSubscribe), /*#__PURE__*/React.createElement("span", {
+    className: "foot-sep",
     style: {
       color: "var(--line-strong)"
     }
@@ -7596,10 +7599,12 @@ function Footer({
       e.currentTarget.style.color = "var(--text-faint)";
     }
   }, "api-requests.cc"), /*#__PURE__*/React.createElement("span", {
+    className: "foot-sep",
     style: {
       color: "var(--line-strong)"
     }
   }, "|")), /*#__PURE__*/React.createElement("span", null, "npm: @anthropic-ai/claude-code"), /*#__PURE__*/React.createElement("span", {
+    className: "foot-sep",
     style: {
       color: "var(--line-strong)"
     }

@@ -8,7 +8,7 @@ export interface DiffLineProps {
   oldNo?: number | null;
   /** New-side line number. */
   newNo?: number | null;
-  /** Show the two-column line-number gutter. @default false */
+  /** Show the two-column line-number gutter; the site leaves it out on phones (`.diff-numbers` in layout.css). @default false */
   showNumbers?: boolean;
   /** Word-level segments for intra-line highlight (from the build's
    *  modified-pair marker). When set, overrides `children`. */

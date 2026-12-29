@@ -63,7 +63,7 @@ export function ChangelogEntry({ bullets = null, counts = null, labels = EN, sou
 
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 9 }}>
         {bullets.map((b, i) => (
-          <li key={i} style={{ display: "grid", gridTemplateColumns: "16px 1fr", alignItems: "baseline" }}>
+          <li key={i} style={{ display: "grid", gridTemplateColumns: "16px minmax(0,1fr)", alignItems: "baseline" }}>
             <span aria-hidden="true" style={{ fontFamily: "var(--font-mono)", fontSize: "var(--t-sm)", color: "var(--text-faint)" }}>–</span>
             <span style={{ fontFamily: "var(--font-ui)", fontSize: "var(--t-sm)", lineHeight: "var(--lh-ui)", color: "var(--text-body)", maxWidth: "78ch", overflowWrap: "break-word" }}>
               {renderChangelogInline(b)}

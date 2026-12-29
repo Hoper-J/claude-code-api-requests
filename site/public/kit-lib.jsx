@@ -254,7 +254,7 @@ function DiffLine({ kind="context", oldNo=null, newNo=null, showNumbers=false, s
     : children;
   return (
     <div style={{ display:"flex", alignItems:"flex-start", background:p.bg, fontFamily:"var(--font-mono)", fontSize:"var(--t-code)", lineHeight:"var(--lh-code)", ...style }}>
-      {showNumbers && <div style={{ display:"flex", borderRight:"1px solid var(--line-faint)" }}>{num(kind!=="add"?oldNo:null)}{num(kind!=="del"?newNo:null)}</div>}
+      {showNumbers && <div className="diff-numbers" style={{ display:"flex", borderRight:"1px solid var(--line-faint)" }}>{num(kind!=="add"?oldNo:null)}{num(kind!=="del"?newNo:null)}</div>}
       <span style={{ width:26, flex:"0 0 26px", textAlign:"center", userSelect:"none", fontWeight:"var(--w-semibold)", color:p.mark }}>{p.glyph}</span>
       <span style={{ flex:"1 1 auto", color:p.fg, whiteSpace:"pre-wrap", wordBreak:"break-word", paddingRight:12 }}>{body}</span>
     </div>
@@ -398,7 +398,7 @@ function ChangelogEntry({ bullets=null, counts=null, labels=CHANGELOG_EN, source
       )}
       <ul style={{ listStyle:"none", margin:0, padding:0, display:"grid", gap:9 }}>
         {bullets.map((b,i)=>(
-          <li key={i} style={{ display:"grid", gridTemplateColumns:"16px 1fr", alignItems:"baseline" }}>
+          <li key={i} style={{ display:"grid", gridTemplateColumns:"16px minmax(0,1fr)", alignItems:"baseline" }}>
             <span aria-hidden="true" style={{ fontFamily:"var(--font-mono)", fontSize:"var(--t-sm)", color:"var(--text-faint)" }}>–</span>
             <span style={{ fontFamily:"var(--font-ui)", fontSize:"var(--t-sm)", lineHeight:"var(--lh-ui)", color:"var(--text-body)", maxWidth:"78ch", overflowWrap:"break-word" }}>{renderChangelogInline(b)}</span>
           </li>

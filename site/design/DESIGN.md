@@ -179,8 +179,11 @@ crossed with a git-history viewer — never a SaaS dashboard.
 **Runtime root** (`../public/`)
 - `index.html` — site entry (links `styles.css`, boots the app; favicon = brand mark).
 - `styles.css` — global entry (import-only). Consumers link this.
-- `layout.css` — layout that inline styles can't express: header and timeline, and how they
-  follow the screen (breakpoints at 1000, 760, 640, 380 and 350px).
+- `layout.css` — layout that inline styles can't express: the header, the timeline, the version
+  page and the compare page, and how they follow the screen (breakpoints at 1000, 760, 640,
+  380 and 350px). Nothing scrolls sideways from 320px up: rows of controls wrap, two-column
+  pages become one column, and phones leave out what the text can do without (line numbers in
+  diffs, the switch that is already on).
 - `App.jsx` · `kit-lib.jsx` · `locales.jsx` (+ generated `data.js` · `changelog-data.js` · `changelog-zh.js`, gitignored).
 
 **This dir** (`design/`)
@@ -245,7 +248,8 @@ Site views:
   capture), a **captures** toggle switches default ⇄ variant and a model-axis diff panel
   highlights only the model-driven changes (orthogonal to the version-axis diff).
 - **Compare** — version pickers top-right (compact custom dropdowns); a sticky **Changes**
-  rail (scroll-spy, collapsible to a floating button) indexes the changed groups. Diffs:
+  rail (scroll-spy, collapsible to a floating button) indexes the changed groups; up to 760px
+  it stands above the diffs instead. Diffs:
   system prompt **by section** (`# Heading` blocks classified added/removed/modified/
   unchanged, drill-in line diff, unified toggle); tools (incl. before→after of a modified
   tool's description and input_schema); beta features; `max_tokens` / `effort`; and the

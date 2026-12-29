@@ -14,7 +14,7 @@ site/
 │   ├── changelog-data.js      # generated (gitignored): official changelog snapshot → verbatim bullets + category counts
 │   ├── changelog-zh.js        # generated (gitignored): reviewed-translation map → per-version array (null = fall back to English)
 │   ├── styles.css + tokens/   # design tokens (oklch, light/dark)
-│   ├── layout.css             # header + timeline layout, breakpoints for smaller screens
+│   ├── layout.css             # page layout and its breakpoints (header, timeline, version, compare)
 │   ├── assets/                # brand SVG + self-hosted woff2 fonts (no Google Fonts dependency)
 │   ├── vendor/                # self-hosted React + Babel (production min, zero CDN dependency)
 │   └── _headers               # CF Pages cache contract (/data/v/*, fonts, vendor immutable; index/latest 5min)

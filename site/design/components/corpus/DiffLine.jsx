@@ -53,7 +53,7 @@ export function DiffLine({
       {...rest}
     >
       {showNumbers && (
-        <div style={{ display: "flex", borderRight: "1px solid var(--line-faint)" }}>
+        <div className="diff-numbers" style={{ display: "flex", borderRight: "1px solid var(--line-faint)" }}>
           {num(kind !== "add" ? oldNo : null)}
           {num(kind !== "del" ? newNo : null)}
         </div>

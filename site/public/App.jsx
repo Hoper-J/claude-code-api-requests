@@ -468,7 +468,7 @@ function WhatChanged({ delta, t, version, go, pair }) {
         const c = tones[g.tone];
         const gJump = mkJump(g.focus);
         return (
-          <div key={gi} style={{ display:"grid", gridTemplateColumns:"max-content 1fr", gap:14, alignItems:"baseline" }}>
+          <div key={gi} className="change">
             <span style={{ display:"inline-flex", alignItems:"center", gap:6, fontFamily:"var(--font-ui)", fontSize:"var(--t-sm)", fontWeight:"var(--w-semibold)", color:c.fg, whiteSpace:"nowrap" }}>
               {g.label}
               <span style={{ fontFamily:"var(--font-mono)", fontSize:"var(--t-micro)", color:"var(--text-faint)", fontWeight:"var(--w-regular)" }}>{g.items.length}</span>
@@ -516,7 +516,7 @@ function ExplorerView({ t, locale, version, capture, go, backRoute, homeLens }) 
 
   if (!detail || detail.result === "fail") {
     return (
-      <div style={{ maxWidth:"var(--container)", margin:"0 auto", padding:"40px 24px 80px" }}>
+      <div className="page">
         <BackBar t={t} go={go} prev={prev} next={next} prevRoute={prevRoute} nextRoute={nextRoute} backRoute={backRoute} homeLens={homeLens} />
         <div style={{ maxWidth:"var(--container-narrow)", margin:"28px auto 0" }}>
           <div style={{ border:"1px solid var(--line-hairline)", borderRadius:"var(--radius-4)", padding:"48px 40px", textAlign:"center", background:"var(--surface-card)" }}>
@@ -554,7 +554,7 @@ function ExplorerView({ t, locale, version, capture, go, backRoute, homeLens }) 
   ];
 
   return (
-    <div style={{ maxWidth:"var(--container)", margin:"0 auto", padding:"32px 24px 96px" }}>
+    <div className="page">
       <BackBar t={t} go={go} prev={prev} next={next} prevRoute={prevRoute} nextRoute={nextRoute} backRoute={backRoute} homeLens={homeLens} />
 
       <div style={{ marginTop:26, display:"flex", alignItems:"flex-start", gap:16, flexWrap:"wrap" }}>
@@ -585,7 +585,7 @@ function ExplorerView({ t, locale, version, capture, go, backRoute, homeLens }) 
       {detail.variants && detail.variants.length > 0 && (
         <div style={{ marginTop:20, display:"flex", flexWrap:"wrap", alignItems:"center", gap:14, padding:"12px 16px", border:"1px solid var(--line-hairline)", borderRadius:"var(--radius-3)", background:"var(--surface-card)" }}>
           <Eyebrow>{t.captures}</Eyebrow>
-          <SegmentedControl size="sm" value={String(variantIdx)} onChange={v=>setVariantIdx(Number(v))}
+          <SegmentedControl size="sm" value={String(variantIdx)} onChange={v=>setVariantIdx(Number(v))} style={{ flexWrap:"wrap" }}
             options={[
               { value:"-1", label:`${shortModel(detail.model)} · ${t.defaultCapture}` },
               // A variant pinned to the default model itself reads "· pinned",
@@ -622,16 +622,16 @@ function ExplorerView({ t, locale, version, capture, go, backRoute, homeLens }) 
       )}
 
       <div style={{ marginTop:24 }}>
-        <div style={{ display:"flex", alignItems:"flex-end", gap:0, borderBottom:"1px solid var(--line-hairline)" }}>
+        <div className="tabs">
           <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-            <span style={{ fontFamily:"var(--font-ui)", fontSize:"var(--t-micro)", textTransform:"uppercase", letterSpacing:"var(--track-over)", fontWeight:"var(--w-semibold)", color:"var(--text-faint)", paddingLeft:13 }}>{t.requestGroup}</span>
+            <span className="tabs-label" style={{ fontFamily:"var(--font-ui)", fontSize:"var(--t-micro)", textTransform:"uppercase", letterSpacing:"var(--track-over)", fontWeight:"var(--w-semibold)", color:"var(--text-faint)", paddingLeft:13 }}>{t.requestGroup}</span>
             <Tabs items={requestTabs} value={tab} onChange={setTab} style={{ borderBottom:"none" }} />
           </div>
-          <div style={{ alignSelf:"stretch", width:1, background:"var(--line-hairline)", margin:"0 14px" }} />
+          <div className="tabs-sep" />
           <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
             <Tabs items={responseTabs} value={tab} onChange={setTab} style={{ borderBottom:"none" }} />
           </div>
-          <div style={{ alignSelf:"stretch", width:1, background:"var(--line-hairline)", margin:"0 14px" }} />
+          <div className="tabs-sep" />
           <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
             <Tabs items={releaseTabs} value={tab} onChange={setTab} style={{ borderBottom:"none" }} />
           </div>
@@ -877,11 +877,13 @@ function BackBar({ t, go, prev, next, prevRoute, nextRoute, backRoute, homeLens 
     ? { label: `${t.backToCompare} ${backRoute.from} → ${backRoute.to}`, route: { ...backRoute, focus: backRoute.focus || "changelog" } }
     : { label: t.backToTimeline, route: { view:"timeline", ...(homeLens ? { lens: homeLens } : {}) } };
   return (
-    <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+    <div className="backbar">
       <Button variant="ghost" size="sm" iconLeft={<Icon name="arrowL" size={15} />} onClick={()=>go(back.route, back.route.view === "timeline" ? "back" : undefined)}>{back.label}</Button>
       <div style={{ flex:1 }} />
-      {prev && <VersionChip version={prev} size="sm" onClick={()=>go(prevRoute || { view:"explorer", version:prev })} />}
-      {next && <VersionChip version={next} size="sm" onClick={()=>go(nextRoute || { view:"explorer", version:next })} />}
+      <span style={{ display:"inline-flex", gap:12 }}>
+        {prev && <VersionChip version={prev} size="sm" onClick={()=>go(prevRoute || { view:"explorer", version:prev })} />}
+        {next && <VersionChip version={next} size="sm" onClick={()=>go(nextRoute || { view:"explorer", version:next })} />}
+      </span>
     </div>
   );
 }
@@ -890,7 +892,7 @@ function KVTable({ rows, keyWidth = "180px", style }) {
   return (
     <div style={{ border:"1px solid var(--line-hairline)", borderRadius:"var(--radius-3)", overflow:"hidden", ...style }}>
       {rows.map(([k,v,note],i)=>(
-        <div key={i} style={{ display:"grid", gridTemplateColumns:`${keyWidth} 1fr`, borderTop: i?"1px solid var(--line-faint)":"none" }}>
+        <div key={i} className="kv" style={{ "--kv-key":keyWidth, borderTop: i?"1px solid var(--line-faint)":"none" }}>
           <div style={{ padding:"10px 14px", background:"var(--surface-well)", fontFamily:"var(--font-mono)", fontSize:"var(--t-code-sm)", color:"var(--text-muted)", minWidth:0, overflowWrap:"anywhere", borderRight:"1px solid var(--line-faint)" }}>{k}</div>
           <div style={{ padding:"10px 14px", fontFamily:"var(--font-mono)", fontSize:"var(--t-code-sm)", color:"var(--text-strong)", minWidth:0, overflowWrap:"anywhere" }}>{typeof v === "number" ? v.toLocaleString("en-US") : v}{note && <div style={{ marginTop:3, color:"var(--text-faint)" }}>{note}</div>}</div>
         </div>
@@ -1358,10 +1360,10 @@ function CompareView({ t, locale, from, to, go, focus }) {
   const [railOpen, setRailOpen] = React.useState(true);
 
   return (
-    <div style={{ maxWidth:"var(--container)", margin:"0 auto", padding:"36px 24px 96px" }}>
+    <div className="page page-compare">
       <div style={{ display:"flex", alignItems:"center", gap:14, flexWrap:"wrap", marginBottom: valid?14:0 }}>
         <Eyebrow>{t.compareVersions}</Eyebrow>
-        <div style={{ display:"flex", alignItems:"center", gap:12, marginLeft:"auto" }}>
+        <div className="cmp-pick">
           <Picker label={t.from} value={from} options={okVersions} onChange={(v)=>go({ view:"compare", from:v, to })} />
           <Icon name="arrowR" size={18} style={{ color:"var(--text-faint)" }} />
           <Picker label={t.to} value={to} options={okVersions} onChange={(v)=>go({ view:"compare", from, to:v })} />
@@ -1391,11 +1393,11 @@ function CompareView({ t, locale, from, to, go, focus }) {
       {!valid ? (
         <EmptyNote>{t.cantCompare}</EmptyNote>
       ) : (
-        <div style={{ marginTop:28, display:"grid", gridTemplateColumns: railOpen ? "240px minmax(0,1fr)" : "minmax(0,1fr)", gap:36, alignItems:"start" }}>
+        <div className={railOpen ? "cmp-cols cmp-cols-rail" : "cmp-cols"}>
           {railOpen
             ? <CompareOutline outline={outline} activeId={activeId} onJump={scrollTo} onCollapse={()=>setRailOpen(false)} t={t} />
             : <button onClick={()=>setRailOpen(true)} title={t.changeIndex} aria-label={t.changeIndex} style={{ position:"fixed", left:20, bottom:24, zIndex:15, display:"inline-flex", alignItems:"center", justifyContent:"center", width:44, height:44, border:"1px solid var(--line-hairline)", borderRadius:"var(--radius-pill)", background:"var(--surface-card)", boxShadow:"var(--shadow-md)", cursor:"pointer", color:"var(--text-muted)" }}><Icon name="list" size={18} /></button>}
-          <div style={{ display:"grid", gap:26, minWidth:0 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"minmax(0,1fr)", gap:26, minWidth:0 }}>
           {(noSystemChange && noToolChange && noBetaChange && noCtxChange) && (
             <EmptyNote subtle>{t.noDiffChange}</EmptyNote>
           )}
@@ -1540,15 +1542,15 @@ function CompareView({ t, locale, from, to, go, focus }) {
 function CompareOutline({ outline, activeId, onJump, onCollapse, t }){
   if(!outline.length) return <div />;
   return (
-    <nav style={{ position:"sticky", top:84, alignSelf:"start", maxHeight:"calc(100vh - 104px)", overflowY:"auto", display:"grid", gridTemplateColumns:"minmax(0,1fr)", gap:2, paddingRight:4 }} className="lin-scroll">
+    <nav className="cmp-rail lin-scroll" aria-label={t.changeIndex}>
       <div style={{ display:"flex", alignItems:"center", gap:6, padding:"2px 6px 8px" }}>
         <span style={{ flex:1, fontFamily:"var(--font-ui)", fontSize:"var(--t-micro)", textTransform:"uppercase", letterSpacing:"var(--track-over)", fontWeight:"var(--w-semibold)", color:"var(--text-faint)" }}>{t.changeIndex}</span>
-        {onCollapse && <button onClick={onCollapse} title={t.collapse} style={{ display:"inline-flex", border:"none", background:"none", cursor:"pointer", color:"var(--text-faint)", padding:2 }}><Icon name="chevLeft" size={14} /></button>}
+        {onCollapse && <button className="cmp-fold" onClick={onCollapse} title={t.collapse} style={{ display:"inline-flex", border:"none", background:"none", cursor:"pointer", color:"var(--text-faint)", padding:2 }}><Icon name="chevLeft" size={14} /></button>}
       </div>
       {outline.map(g=>{
         const on = g.id===activeId;
         return (
-          <button key={g.id} onClick={()=>onJump(g.id)} style={{ display:"grid", gap:5, width:"100%", minWidth:0, textAlign:"left", padding:"9px 12px", border:"none",
+          <button key={g.id} className="cmp-item" onClick={()=>onJump(g.id)} style={{ width:"100%", minWidth:0, textAlign:"left", border:"none",
             borderLeft:`2px solid ${on?"var(--brand)":"transparent"}`, background:on?"var(--surface-tint)":"transparent", borderRadius:"0 var(--radius-2) var(--radius-2) 0", cursor:"pointer", transition:"var(--transition-ui)" }}>
             <span style={{ minWidth:0, fontFamily:"var(--font-ui)", fontSize:"var(--t-sm)", fontWeight:on?"var(--w-semibold)":"var(--w-medium)", color:on?"var(--brand)":"var(--text-body)", lineHeight:1.3 }}>{g.label}</span>
             <span style={{ display:"flex", gap:8, fontFamily:"var(--font-mono)", fontSize:"var(--t-micro)", whiteSpace:"nowrap" }}>
@@ -1589,7 +1591,7 @@ function InjectedContentDiff({ data, t }){
 }
 function GapRow({ count, t }){
   return (
-    <div style={{ display:"flex", alignItems:"center", gap:10, padding:"5px 0 5px 64px", background:"var(--surface-well)", borderTop:"1px solid var(--line-faint)", borderBottom:"1px solid var(--line-faint)" }}>
+    <div className="diff-gap" style={{ display:"flex", alignItems:"center", gap:10, background:"var(--surface-well)", borderTop:"1px solid var(--line-faint)", borderBottom:"1px solid var(--line-faint)" }}>
       <span style={{ fontFamily:"var(--font-mono)", fontSize:"var(--t-micro)", color:"var(--text-faint)", letterSpacing:"0.1em" }}>⋯</span>
       <span style={{ fontFamily:"var(--font-ui)", fontSize:"var(--t-caption)", color:"var(--text-faint)" }}>{t.unchanged(count)}</span>
     </div>
@@ -1620,6 +1622,11 @@ function Picker({ label, value, options, onChange }) {
     }
     return ()=>{ document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); };
   }, [open]);
+  // The list ends flush right with its button; where that would leave the screen, it starts flush left.
+  React.useLayoutEffect(()=>{
+    const list = listRef.current;
+    if(open && list && list.getBoundingClientRect().left < 8) Object.assign(list.style, { left:0, right:"auto" });
+  }, [open]);
   return (
     <span ref={ref} style={{ display:"inline-flex", alignItems:"center", gap:8, position:"relative" }}>
       <span style={{ fontFamily:"var(--font-ui)", fontSize:"var(--t-caption)", textTransform:"uppercase", letterSpacing:"var(--track-over)", fontWeight:600, color:"var(--text-faint)" }}>{label}</span>
@@ -1630,7 +1637,7 @@ function Picker({ label, value, options, onChange }) {
         <Icon name="chevR" size={14} style={{ color:"var(--text-faint)", transform:open?"rotate(-90deg)":"rotate(90deg)", transition:"transform var(--dur-2) var(--ease-standard)" }} />
       </button>
       {open && (
-        <div ref={listRef} className="lin-scroll" style={{ position:"absolute", top:"calc(100% + 6px)", right:0, zIndex:30, width:160, maxHeight:280, overflowY:"auto",
+        <div ref={listRef} className="lin-scroll" style={{ position:"absolute", top:"calc(100% + 6px)", right:0, zIndex:30, width:"max-content", minWidth:160, maxWidth:"calc(100vw - 32px)", maxHeight:280, overflowY:"auto",
           background:"var(--surface-card)", border:"1px solid var(--line-hairline)", borderRadius:"var(--radius-3)", boxShadow:"var(--shadow-pop)", padding:4 }}>
           {norm.map(o=>{ const on=o.value===value; return (
             <button key={o.value} data-on={on?"1":"0"} onClick={()=>{ onChange(o.value); setOpen(false); }} style={{ display:"flex", alignItems:"center", gap:8, width:"100%", textAlign:"left",
@@ -1747,7 +1754,7 @@ function Footer({ t, locale, go }) {
             onMouseLeave={(e)=>{ e.currentTarget.style.color="var(--text-faint)"; }}>
             <Icon name="rss" size={13} /> {t.footerSubscribe}
           </a>
-          <span style={{ color:"var(--line-strong)" }}>|</span>
+          <span className="foot-sep" style={{ color:"var(--line-strong)" }}>|</span>
           {window.LINEAGE_OFFLINE && <>
             <a href="https://api-requests.cc" target="_blank" rel="noopener noreferrer"
               style={{ color:"var(--text-faint)", textDecoration:"none" }}
@@ -1755,10 +1762,10 @@ function Footer({ t, locale, go }) {
               onMouseLeave={(e)=>{ e.currentTarget.style.color="var(--text-faint)"; }}>
               api-requests.cc
             </a>
-            <span style={{ color:"var(--line-strong)" }}>|</span>
+            <span className="foot-sep" style={{ color:"var(--line-strong)" }}>|</span>
           </>}
           <span>npm: @anthropic-ai/claude-code</span>
-          <span style={{ color:"var(--line-strong)" }}>|</span>
+          <span className="foot-sep" style={{ color:"var(--line-strong)" }}>|</span>
           <a href="https://github.com/Hoper-J/claude-code-api-requests" target="_blank" rel="noopener noreferrer"
             style={{ display:"inline-flex", alignItems:"center", gap:6, color:"var(--text-faint)", textDecoration:"none" }}
             onMouseEnter={(e)=>{ e.currentTarget.style.color="var(--text-strong)"; }}
